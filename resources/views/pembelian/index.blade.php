@@ -39,6 +39,18 @@
 
 @php
 $sortQuery = array_filter(['sort' => $selectedSort]);
+$selectedStatusQuery = empty($selectedStatuses) ? [] : ['status' => $selectedStatuses];
+$statusFilterQuery = function (string $status) use ($selectedStatuses) {
+    $statuses = $selectedStatuses;
+
+    if (in_array($status, $statuses, true)) {
+        $statuses = array_values(array_diff($statuses, [$status]));
+    } else {
+        $statuses[] = $status;
+    }
+
+    return empty($statuses) ? [] : ['status' => $statuses];
+};
 if ($selectedSortBy !== null) {
     $sortQuery['sort_by'] = $selectedSortBy;
     $sortQuery['sort_dir'] = $selectedSortDirection;
@@ -61,9 +73,9 @@ $sortableHeaders = [
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-body p-3">
         <form id="searchForm" action="{{ route('pembelian.index') }}" method="GET">
-            @if(!empty($selectedStatus))
-            <input type="hidden" name="status" value="{{ $selectedStatus }}">
-            @endif
+            @foreach($selectedStatuses as $status)
+            <input type="hidden" name="status[]" value="{{ $status }}">
+            @endforeach
             @if(!empty($selectedSort))
             <input type="hidden" name="sort" value="{{ $selectedSort }}">
             @endif
@@ -82,7 +94,7 @@ $sortableHeaders = [
                     value="{{ $search }}"
                     autocomplete="off">
                 @if(!empty($search))
-                <a href="{{ route('pembelian.index', array_filter(array_merge(['status' => $selectedStatus], $sortQuery))) }}" class="btn btn-outline-secondary" title="Reset Pencarian Teks">
+                <a href="{{ route('pembelian.index', array_merge($selectedStatusQuery, $sortQuery)) }}" class="btn btn-outline-secondary" title="Reset Pencarian Teks">
                     <i class="bi bi-x-lg"></i>
                 </a>
                 @endif
@@ -117,51 +129,51 @@ $sortableHeaders = [
             <span class="fw-semibold text-muted small flex-shrink-0"><i class="bi bi-funnel-fill"></i> Filter:</span>
 
             <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $sortQuery))) }}"
-                class="btn btn-sm rounded-pill flex-shrink-0 {{ empty($selectedStatus) ? 'btn-dark' : 'btn-outline-secondary' }}">
+                class="btn btn-sm rounded-pill flex-shrink-0 {{ empty($selectedStatuses) ? 'btn-dark' : 'btn-outline-secondary' }}">
                 Semua <span class="badge bg-light text-dark ms-1">{{ $countSemua }}</span>
             </a>
 
-            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search, 'status' => 'Belum Ready'], $sortQuery))) }}"
-                class="btn btn-sm rounded-pill flex-shrink-0 {{ $selectedStatus == 'Belum Ready' ? 'btn-warning text-dark fw-bold' : 'btn-outline-warning text-dark' }}">
+            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('Belum Ready'), $sortQuery))) }}"
+                class="btn btn-sm rounded-pill flex-shrink-0 {{ in_array('Belum Ready', $selectedStatuses, true) ? 'btn-warning text-dark fw-bold' : 'btn-outline-warning text-dark' }}">
                 ⏳ Belum Ready <span class="badge bg-dark text-white ms-1">{{ $countBelumReady }}</span>
             </a>
 
-            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search, 'status' => 'Sudah Ready'], $sortQuery))) }}"
-                class="btn btn-sm rounded-pill flex-shrink-0 {{ $selectedStatus == 'Sudah Ready' ? 'btn-success fw-bold' : 'btn-outline-success' }}">
+            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('Sudah Ready'), $sortQuery))) }}"
+                class="btn btn-sm rounded-pill flex-shrink-0 {{ in_array('Sudah Ready', $selectedStatuses, true) ? 'btn-success fw-bold' : 'btn-outline-success' }}">
                 ✅ Sudah Ready <span class="badge bg-light text-dark ms-1">{{ $countSudahReady }}</span>
             </a>
 
-            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search, 'status' => 'Sudah Diambil'], $sortQuery))) }}"
-                class="btn btn-sm rounded-pill flex-shrink-0 {{ $selectedStatus == 'Sudah Diambil' ? 'btn-primary fw-bold' : 'btn-outline-primary' }}">
+            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('Sudah Diambil'), $sortQuery))) }}"
+                class="btn btn-sm rounded-pill flex-shrink-0 {{ in_array('Sudah Diambil', $selectedStatuses, true) ? 'btn-primary fw-bold' : 'btn-outline-primary' }}">
                 📦 Sudah Diambil <span class="badge bg-light text-dark ms-1">{{ $countSudahDiambil }}</span>
             </a>
 
-            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search, 'status' => 'Bermasalah'], $sortQuery))) }}"
-                class="btn btn-sm rounded-pill flex-shrink-0 {{ $selectedStatus == 'Bermasalah' ? 'btn-danger fw-bold' : 'btn-outline-danger' }}">
+            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('Bermasalah'), $sortQuery))) }}"
+                class="btn btn-sm rounded-pill flex-shrink-0 {{ in_array('Bermasalah', $selectedStatuses, true) ? 'btn-danger fw-bold' : 'btn-outline-danger' }}">
                 ⚠️ Bermasalah <span class="badge bg-light text-dark ms-1">{{ $countBermasalah }}</span>
             </a>
 
-            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search, 'status' => 'Jual'], $sortQuery))) }}"
-                class="btn btn-sm rounded-pill flex-shrink-0 {{ $selectedStatus == 'Jual' ? 'btn-info text-white fw-bold' : 'btn-outline-info text-dark' }}">
+            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('Jual'), $sortQuery))) }}"
+                class="btn btn-sm rounded-pill flex-shrink-0 {{ in_array('Jual', $selectedStatuses, true) ? 'btn-info text-white fw-bold' : 'btn-outline-info text-dark' }}">
                 🏷️ Jual <span class="badge bg-light text-dark ms-1">{{ $countJual }}</span>
             </a>
 
-            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search, 'status' => 'Selesai'], $sortQuery))) }}"
-                class="btn btn-sm rounded-pill flex-shrink-0 {{ $selectedStatus == 'Selesai' ? 'btn-secondary text-white fw-bold' : 'btn-outline-secondary' }}">
+            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('Selesai'), $sortQuery))) }}"
+                class="btn btn-sm rounded-pill flex-shrink-0 {{ in_array('Selesai', $selectedStatuses, true) ? 'btn-secondary text-white fw-bold' : 'btn-outline-secondary' }}">
                 🏁 Selesai <span class="badge bg-light text-dark ms-1">{{ $countSelesai }}</span>
             </a>
 
-            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search, 'status' => 'Retur'], $sortQuery))) }}"
-                class="btn btn-sm rounded-pill flex-shrink-0 {{ $selectedStatus == 'Retur' ? 'btn-danger text-white fw-bold' : 'btn-outline-danger' }}">
+            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('Retur'), $sortQuery))) }}"
+                class="btn btn-sm rounded-pill flex-shrink-0 {{ in_array('Retur', $selectedStatuses, true) ? 'btn-danger text-white fw-bold' : 'btn-outline-danger' }}">
                 <i class="bi bi-arrow-return-left me-1"></i>Retur <span class="badge bg-light text-dark ms-1">{{ $countRetur }}</span>
             </a>
 
             <span class="fw-semibold text-muted small flex-shrink-0 ms-2">Urutkan:</span>
-            <a href="{{ route('pembelian.index', array_filter(['search' => $search, 'status' => $selectedStatus])) }}"
+            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $selectedStatusQuery))) }}"
                 class="btn btn-sm rounded-pill flex-shrink-0 {{ empty($selectedSort) && empty($selectedSortBy) ? 'btn-secondary' : 'btn-outline-secondary' }}">
                 Terbaru
             </a>
-            <a href="{{ route('pembelian.index', array_filter(['search' => $search, 'status' => $selectedStatus, 'sort' => 'az'])) }}"
+            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $selectedStatusQuery, ['sort' => 'az']))) }}"
                 class="btn btn-sm rounded-pill flex-shrink-0 {{ $selectedSort === 'az' && empty($selectedSortBy) ? 'btn-dark' : 'btn-outline-dark' }}">
                 A - Z
             </a>
@@ -186,9 +198,9 @@ $sortableHeaders = [
                 @if(!empty($search))
                 <input type="hidden" name="search" value="{{ $search }}">
                 @endif
-                @if(!empty($selectedStatus))
-                <input type="hidden" name="status" value="{{ $selectedStatus }}">
-                @endif
+                @foreach($selectedStatuses as $status)
+                <input type="hidden" name="status[]" value="{{ $status }}">
+                @endforeach
                 @if(!empty($selectedSort))
                 <input type="hidden" name="sort" value="{{ $selectedSort }}">
                 @endif
@@ -246,12 +258,11 @@ $sortableHeaders = [
                             <th class="{{ $header['class'] ?? '' }}" @if(!empty($header['style'])) style="{{ $header['style'] }}" @endif>
                                 <div class="d-flex align-items-center justify-content-between gap-1">
                                     <span>{{ $header['label'] }}</span>
-                                    <a href="{{ route('pembelian.index', array_filter([
+                                    <a href="{{ route('pembelian.index', array_filter(array_merge([
                                         'search' => $search,
-                                        'status' => $selectedStatus,
                                         'sort_by' => $header['key'],
                                         'sort_dir' => $nextDirection,
-                                    ])) }}"
+                                    ], $selectedStatusQuery))) }}"
                                         class="btn btn-sm p-0 border-0 text-muted flex-shrink-0"
                                         title="Urutkan {{ $header['label'] }} {{ $nextDirection === 'asc' ? 'menaik' : 'menurun' }}"
                                         aria-label="Urutkan {{ $header['label'] }} {{ $nextDirection === 'asc' ? 'menaik' : 'menurun' }}">

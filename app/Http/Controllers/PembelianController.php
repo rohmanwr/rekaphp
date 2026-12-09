@@ -19,7 +19,13 @@ class PembelianController extends Controller
     public function index(Request $request)
     {
         $search = $request->input('search');
-        $selectedStatus = $request->input('status');
+        $availableStatuses = ['Belum Ready', 'Sudah Ready', 'Sudah Diambil', 'Bermasalah', 'Jual', 'Selesai', 'Retur'];
+        $requestedStatuses = $request->input('status', []);
+        $selectedStatuses = collect(is_array($requestedStatuses) ? $requestedStatuses : [$requestedStatuses])
+            ->filter(fn ($status) => is_string($status) && in_array($status, $availableStatuses, true))
+            ->unique()
+            ->values()
+            ->all();
         $selectedSort = $request->input('sort') === 'az' ? 'az' : null;
         $sortColumns = [
             'no' => 'id',
@@ -41,8 +47,8 @@ class PembelianController extends Controller
 
         $query = Pembelian::with('user');
 
-        if (!empty($selectedStatus)) {
-            $query->where('status', $selectedStatus);
+        if (!empty($selectedStatuses)) {
+            $query->whereIn('status', $selectedStatuses);
         } else {
             // Sembunyikan data Jual dan Selesai hanya dari tampilan Semua.
             $query->whereNotIn('status', ['Jual', 'Selesai']);
@@ -84,7 +90,7 @@ class PembelianController extends Controller
                 ->orderBy('nama_barang')
                 ->orderByDesc('id')
                 ->get();
-        } elseif ($selectedStatus === 'Selesai') {
+        } elseif ($selectedStatuses === ['Selesai']) {
             $pembelians = $query
                 ->orderByRaw('CASE WHEN tanggal_terbit IS NULL THEN 1 ELSE 0 END')
                 ->orderByDesc('tanggal_terbit')
@@ -98,7 +104,7 @@ class PembelianController extends Controller
         $tokos   = Toko::orderBy('nama_toko', 'asc')->get();
         $devices = Device::orderBy('nama_device', 'asc')->get();
 
-        return view('pembelian.index', compact('pembelians', 'barangs', 'tokos', 'devices', 'search', 'selectedStatus', 'selectedSort', 'selectedSortBy', 'selectedSortDirection'));
+        return view('pembelian.index', compact('pembelians', 'barangs', 'tokos', 'devices', 'search', 'selectedStatuses', 'selectedSort', 'selectedSortBy', 'selectedSortDirection'));
     }
 
     public function lampiran(string $filename)

@@ -37,21 +37,24 @@
                     <label class="form-label fw-semibold">Nama Toko Pembelian <span class="text-danger">*</span></label>
                     <select id="master_nama_toko" class="form-select" required>
                         <option value="" selected disabled>-- Pilih Toko --</option>
+                        <option value="__manual__" data-manual="true">Lainnya (Ketik Manual)</option>
                         @foreach ($tokos as $toko)
                         <option value="{{ $toko->nama_toko }}">{{ $toko->nama_toko }}</option>
                         @endforeach
                     </select>
+                    <input type="text" id="master_nama_toko_manual" class="form-control mt-2 d-none" placeholder="Ketik nama toko..." autocomplete="off">
                 </div>
 
                 <div class="col-md-6">
                     <label class="form-label fw-semibold">Transaksi Beli Via <span class="text-danger">*</span></label>
                     <select id="select_master_via" class="form-select" required>
+                        <option value="" selected disabled>-- Pilih Transaksi Beli --</option>
+                        <option value="Lainnya">Lainnya (Ketik Manual)</option>
                         <option value="Tokopedia" selected>Tokopedia</option>
                         <option value="Shopee">Shopee</option>
                         <option value="Lazada">Lazada</option>
                         <option value="TikTok">TikTok</option>
                         <option value="COD">COD</option>
-                        <option value="Lainnya">Lainnya (Ketik Manual)</option>
                     </select>
                     <input type="text" id="input_master_via_manual" class="form-control mt-2 d-none" value="Tokopedia" placeholder="Ketik platform/via transaksi manual...">
                 </div>
@@ -197,6 +200,21 @@
         const masterModalInput = document.getElementById('master_total_modal');
         const masterTitipan = document.getElementById('master_titipan');
         const masterBarangSelect = document.getElementById('master_nama_barang');
+        const masterTokoSelect = document.getElementById('master_nama_toko');
+        const masterTokoManual = document.getElementById('master_nama_toko_manual');
+
+        function syncMasterTokoInput() {
+            const isManual = masterTokoSelect.selectedOptions[0]?.dataset.manual === 'true';
+            masterTokoManual.classList.toggle('d-none', !isManual);
+            masterTokoManual.required = isManual;
+            if (isManual) {
+                masterTokoManual.focus();
+            } else {
+                masterTokoManual.value = '';
+            }
+        }
+
+        masterTokoSelect.addEventListener('change', syncMasterTokoInput);
 
         function syncMasterModal() {
             const usesMasterPrice = masterTitipan.value === 'Ya, (tidak ambil untung)';
@@ -449,7 +467,9 @@
             formElement.addEventListener('submit', function(e) {
                 const masterNamaBarang = document.getElementById('master_nama_barang').value;
                 const masterTitipanValue = masterTitipan.value;
-                const masterNamaToko = document.getElementById('master_nama_toko').value;
+                const masterNamaToko = masterTokoSelect.selectedOptions[0]?.dataset.manual === 'true' ?
+                    masterTokoManual.value.trim() :
+                    masterTokoSelect.value;
                 const masterNamaTrader = document.getElementById('master_nama_trader').value;
                 const masterVia = selectMasterVia.value === 'Lainnya' ? inputMasterViaManual.value : selectMasterVia.value;
                 const masterTanggalBeli = document.getElementById('master_tanggal_beli').value;
@@ -467,20 +487,27 @@
                     const lampiranInput = row.querySelector('.input-lampiran');
 
                     // Set Name attribute dinamis agar masuk array $request->items di Controller
-                    hiddenContainer.insertAdjacentHTML('beforeend', `
-                        <input type="hidden" name="items[${i}][nama_barang]" value="${masterNamaBarang}">
-                        <input type="hidden" name="items[${i}][nama_toko]" value="${masterNamaToko}">
-                        <input type="hidden" name="items[${i}][via]" value="${masterVia}">
-                        <input type="hidden" name="items[${i}][nama_trader]" value="${masterNamaTrader}">
-                        <input type="hidden" name="items[${i}][tanggal_beli]" value="${masterTanggalBeli}">
-                        <input type="hidden" name="items[${i}][total_modal]" value="${masterTotalModal}">
-                        <input type="hidden" name="items[${i}][titipan]" value="${masterTitipanValue}">
-                        <input type="hidden" name="items[${i}][status]" value="${masterStatus}">
+                    const itemFields = {
+                        nama_barang: masterNamaBarang,
+                        nama_toko: masterNamaToko,
+                        via: masterVia,
+                        nama_trader: masterNamaTrader,
+                        tanggal_beli: masterTanggalBeli,
+                        total_modal: masterTotalModal,
+                        titipan: masterTitipanValue,
+                        status: masterStatus,
+                        kode_manual: kodeManual,
+                        nama_alamat: namaAlamat,
+                        detail_imei: detailImei
+                    };
 
-                        <input type="hidden" name="items[${i}][kode_manual]" value="${kodeManual}">
-                        <input type="hidden" name="items[${i}][nama_alamat]" value="${namaAlamat}">
-                        <input type="hidden" name="items[${i}][detail_imei]" value="${detailImei}">
-                    `);
+                    Object.entries(itemFields).forEach(([field, value]) => {
+                        const input = document.createElement('input');
+                        input.type = 'hidden';
+                        input.name = `items[${i}][${field}]`;
+                        input.value = value;
+                        hiddenContainer.appendChild(input);
+                    });
 
                     // Pindahkan attribute name file lampiran agar dikirim dengan index presisi
                     if (lampiranInput) {
