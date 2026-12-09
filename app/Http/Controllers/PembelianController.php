@@ -137,6 +137,8 @@ class PembelianController extends Controller
             'titipan' => ['sometimes', Rule::in($titipanOptions)],
             'items' => 'sometimes|array',
             'items.*.titipan' => ['nullable', Rule::in($titipanOptions)],
+            'items.*.nama_toko' => 'required|string|max:255',
+            'nama_toko' => 'required_without:items|string|max:255',
         ]);
 
         // 1. Dapatkan daftar item multi-input
@@ -183,6 +185,8 @@ class PembelianController extends Controller
                 : preg_replace('/\D/', '', (string) ($item['total_modal'] ?? 0));
             $via = $item['via'] ?? 'Tokopedia';
             $qty = ($via === 'COD' && !empty($item['qty'])) ? (int) $item['qty'] : 1;
+            $namaToko = trim((string) ($item['nama_toko'] ?? ''));
+            $this->ensureTokoExists($namaToko);
 
             // Pengurusan file lampiran per baris item
             $files = [];
@@ -203,7 +207,7 @@ class PembelianController extends Controller
                     'kode_manual'   => $item['kode_manual'] ?? null,
                     'nama_alamat'   => $item['nama_alamat'] ?? null,
                     'nama_barang'   => $item['nama_barang'] ?? null,
-                    'nama_toko'     => $item['nama_toko'] ?? null,
+                    'nama_toko'     => $namaToko,
                     'via'           => $via,
                     'nama_trader'   => $item['nama_trader'] ?? null,
                     'tanggal_beli'  => $item['tanggal_beli'] ?? date('Y-m-d'),
@@ -219,6 +223,33 @@ class PembelianController extends Controller
         }
 
         return redirect()->route('pembelian.index')->with('success', "Berhasil mencatat {$totalTercatat} data pembelian baru!");
+    }
+
+    private function ensureTokoExists(string $namaToko): void
+    {
+        $namaToko = trim($namaToko);
+        if ($namaToko === '') {
+            return;
+        }
+
+        DB::transaction(function () use ($namaToko) {
+            if (Toko::where('nama_toko', $namaToko)->exists()) {
+                return;
+            }
+
+            $toko = Toko::create([
+                'kode_toko' => 'TEMP-' . Str::uuid(),
+                'nama_toko' => $namaToko,
+            ]);
+
+            $nomor = $toko->id;
+            do {
+                $kodeToko = 'TK-' . str_pad((string) $nomor, 5, '0', STR_PAD_LEFT);
+                $nomor++;
+            } while (Toko::where('kode_toko', $kodeToko)->where('id', '!=', $toko->id)->exists());
+
+            $toko->update(['kode_toko' => $kodeToko]);
+        });
     }
 
     private function generateUniqueKodeOtomatis(): string
@@ -472,6 +503,7 @@ class PembelianController extends Controller
         } else {
             $data['total_modal'] = preg_replace('/\D/', '', (string) $data['total_modal']);
         }
+        $data['nama_toko'] = trim($data['nama_toko']);
         $data['detail_imei'] = $request->input('detail_imei');
 
         $currentFiles = $pembelian->file_lampiran ?? [];
@@ -493,6 +525,7 @@ class PembelianController extends Controller
         }
 
         $data['file_lampiran'] = $currentFiles;
+        $this->ensureTokoExists($data['nama_toko']);
         $pembelian->update($data);
 
         return redirect()->route('pembelian.index')->with('success', 'Data Pembelian berhasil diperbarui!');

@@ -638,15 +638,33 @@ $sortableHeaders = [
 
 
                         <div class="col-md-6">
+                            @php
+                            $selectedNamaToko = old('nama_toko', $item->nama_toko);
+                            $isManualNamaToko = !$tokos->contains('nama_toko', $selectedNamaToko);
+                            @endphp
                             <label class="form-label">Nama Toko Pembelian</label>
-                            <select name="nama_toko" class="form-select" required>
+                            <select
+                                class="form-select select-nama-toko-edit"
+                                data-manual-target="namaTokoManualEdit{{ $item->id }}"
+                                data-value-target="namaTokoValueEdit{{ $item->id }}"
+                                required>
                                 <option value="" disabled>-- Pilih Toko --</option>
+                                <option value="__manual__" data-manual="true" {{ $isManualNamaToko ? 'selected' : '' }}>Lainnya (Ketik Manual)</option>
                                 @foreach($tokos as $tk)
-                                <option value="{{ $tk->nama_toko }}" {{ $item->nama_toko == $tk->nama_toko ? 'selected' : '' }}>
+                                <option value="{{ $tk->nama_toko }}" {{ $selectedNamaToko == $tk->nama_toko ? 'selected' : '' }}>
                                     {{ $tk->nama_toko }}
                                 </option>
                                 @endforeach
                             </select>
+                            <input type="hidden" name="nama_toko" id="namaTokoValueEdit{{ $item->id }}" value="{{ $selectedNamaToko }}">
+                            <input
+                                type="text"
+                                id="namaTokoManualEdit{{ $item->id }}"
+                                class="form-control mt-2 {{ $isManualNamaToko ? '' : 'd-none' }}"
+                                value="{{ $isManualNamaToko ? $selectedNamaToko : '' }}"
+                                placeholder="Ketik nama toko..."
+                                autocomplete="off"
+                                {{ $isManualNamaToko ? 'required' : '' }}>
                         </div>
 
                         @php
@@ -1445,6 +1463,33 @@ $sortableHeaders = [
                 syncTitipanPrice(form);
             });
             syncTitipanPrice(form);
+        });
+
+        function syncEditNamaToko(selectElement) {
+            const manualInput = document.getElementById(selectElement.dataset.manualTarget);
+            const valueInput = document.getElementById(selectElement.dataset.valueTarget);
+            if (!manualInput || !valueInput) return;
+
+            const isManual = selectElement.selectedOptions[0]?.dataset.manual === 'true';
+            manualInput.classList.toggle('d-none', !isManual);
+            manualInput.required = isManual;
+            valueInput.value = isManual ? manualInput.value.trim() : selectElement.value;
+        }
+
+        document.querySelectorAll('.select-nama-toko-edit').forEach(function(selectElement) {
+            const manualInput = document.getElementById(selectElement.dataset.manualTarget);
+            if (!manualInput) return;
+
+            selectElement.addEventListener('change', function() {
+                syncEditNamaToko(selectElement);
+                if (selectElement.selectedOptions[0]?.dataset.manual === 'true') {
+                    manualInput.focus();
+                }
+            });
+            manualInput.addEventListener('input', function() {
+                syncEditNamaToko(selectElement);
+            });
+            syncEditNamaToko(selectElement);
         });
 
         const modalEditMassal = document.getElementById('modalEditMassal');
