@@ -16,6 +16,8 @@ class Keuangan extends Model
         'tempat_aset',
         'hutang',
         'total_bersih_aset',
+        'total_modal_aset_hp',
+        'total_unit_aset_hp',
     ];
 
     protected $casts = [

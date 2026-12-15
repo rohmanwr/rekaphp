@@ -32,7 +32,8 @@
                 "number invoice"
                 "customer customer"
                 "date payment"
-                "modal bill"
+                "modal units"
+                "bill bill"
                 "profit profit"
                 "detail actions";
             gap: 0;
@@ -101,16 +102,20 @@
         }
 
         .histori-invoice-table tr.invoice-history-row>td:nth-child(8) {
+            grid-area: units;
+        }
+
+        .histori-invoice-table tr.invoice-history-row>td:nth-child(9) {
             grid-area: bill;
             border-right: 0 !important;
         }
 
-        .histori-invoice-table tr.invoice-history-row>td:nth-child(9) {
+        .histori-invoice-table tr.invoice-history-row>td:nth-child(10) {
             grid-area: profit;
             border-right: 0 !important;
         }
 
-        .histori-invoice-table tr.invoice-history-row>td:nth-child(10) {
+        .histori-invoice-table tr.invoice-history-row>td:nth-child(11) {
             grid-area: actions;
             flex-direction: row;
             align-items: center;
@@ -133,6 +138,12 @@
             background: #f5f7f8;
         }
 
+        .histori-invoice-table tr.invoice-history-row>td:nth-child(9) {
+            padding: 12px 10px !important;
+            background: #f5f7f8;
+            border-right: 0 !important;
+        }
+
         .histori-invoice-table tr.invoice-history-row>td:nth-child(6) select {
             width: 100%;
             max-width: 100%;
@@ -141,21 +152,22 @@
 
         .histori-invoice-table tr.invoice-history-row>td:nth-child(7),
         .histori-invoice-table tr.invoice-history-row>td:nth-child(8),
-        .histori-invoice-table tr.invoice-history-row>td:nth-child(9) {
+        .histori-invoice-table tr.invoice-history-row>td:nth-child(9),
+        .histori-invoice-table tr.invoice-history-row>td:nth-child(10) {
             white-space: nowrap;
             font-size: 0.85rem;
         }
 
-        .histori-invoice-table tr.invoice-history-row>td:nth-child(10)::before {
+        .histori-invoice-table tr.invoice-history-row>td:nth-child(11)::before {
             margin-right: auto;
         }
 
-        .histori-invoice-table tr.invoice-history-row>td:nth-child(10) .d-flex {
+        .histori-invoice-table tr.invoice-history-row>td:nth-child(11) .d-flex {
             justify-content: flex-end !important;
             flex-wrap: wrap;
         }
 
-        .histori-invoice-table tr.invoice-history-row>td:nth-child(10) .btn {
+        .histori-invoice-table tr.invoice-history-row>td:nth-child(11) .btn {
             min-width: 40px;
             min-height: 40px;
         }
@@ -368,6 +380,7 @@
                         <th>Tanggal Terbit</th>
                         <th style="width: 160px;">Status Payment</th>
                         <th>Total Modal Keseluruhan</th>
+                        <th>Total Unit</th>
                         <th>Total Tagihan</th>
                         <th>Total Profit</th>
                         <th class="text-center" style="width: 140px;">Aksi</th>
@@ -399,6 +412,7 @@
 
                     $totalProfitInvoice = 0;
                     $totalModalInvoice = 0;
+                    $totalUnitInvoice = 0;
 
                     foreach($sourceItems as $it) {
                     $namaBarangIt = $it['nama_barang'] ?? ($it['deskripsi'] ?? 'Barang');
@@ -433,6 +447,8 @@
                     }
                     }
                     }
+
+                    $totalUnitInvoice += count($imeis) > 0 ? count($imeis) : max(1, (int) ($it['kuantitas'] ?? 1));
 
                     $matchedInvoiceItemIndex = null;
                     $fallbackInvoiceItemIndex = null;
@@ -558,6 +574,7 @@
                         </td>
 
                         <td class="fw-bold text-secondary" data-label="Total Modal Keseluruhan">Rp {{ number_format($totalModalInvoice, 0, ',', '.') }}</td>
+                        <td class="fw-bold text-dark" data-label="Total Unit">{{ number_format($totalUnitInvoice, 0, ',', '.') }} unit</td>
                         <td class="fw-bold text-success" data-label="Total Tagihan">
                             <span>Rp {{ number_format($invoice->total ?? 0, 0, ',', '.') }}</span>
                             @if(($invoice->retur_total_nilai ?? 0) > 0)
@@ -614,7 +631,7 @@
 
                     <!-- Baris Rincian Lengkap (Dropdown Collapse) -->
                     <tr class="bg-light invoice-detail-row">
-                        <td colspan="10" class="p-0 border-0">
+                        <td colspan="11" class="p-0 border-0">
                             <div class="collapse p-3" id="collapseInvoice{{ $invoice->id }}">
                                 <div class="card card-body border bg-white shadow-sm mb-2 invoice-detail-card">
                                     <div class="d-flex justify-content-between align-items-center mb-3 invoice-detail-header">
@@ -741,7 +758,8 @@
                                                         <div class="d-flex flex-wrap gap-1">
                                                             @foreach($pItem['file_lampiran'] as $idx => $filePath)
                                                             @php $ext = pathinfo($filePath, PATHINFO_EXTENSION); @endphp
-                                                            <a href="{{ asset('storage/' . $filePath) }}" target="_blank" class="btn btn-xs btn-outline-info p-1 px-2 text-decoration-none" style="font-size: 0.70rem;">
+                                                            @php $fileName = basename(str_replace('\\', '/', (string) $filePath)); @endphp
+                                                            <a href="{{ route('penjualan.lampiran', ['filename' => $fileName]) }}" target="_blank" class="btn btn-xs btn-outline-info p-1 px-2 text-decoration-none" style="font-size: 0.70rem;">
                                                                 <i class="bi {{ strtolower($ext) == 'pdf' ? 'bi-file-earmark-pdf-fill text-danger' : 'bi-file-earmark-image-fill text-primary' }}"></i>
                                                                 File {{ $idx + 1 }}
                                                             </a>
@@ -767,7 +785,7 @@
 
 @empty
 <tr class="invoice-empty-row">
-    <td colspan="10" class="text-center py-4 text-muted">Belum ada histori penjualan.</td>
+    <td colspan="11" class="text-center py-4 text-muted">Belum ada histori penjualan.</td>
 </tr>
 @endforelse
 </tbody>

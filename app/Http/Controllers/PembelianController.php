@@ -7,6 +7,7 @@ use App\Models\Barang;
 use App\Models\Toko;
 use App\Models\Device;
 use App\Models\Invoice;
+use Illuminate\Support\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Auth;
@@ -16,6 +17,13 @@ use Illuminate\Validation\Rule;
 
 class PembelianController extends Controller
 {
+    private const AVERAGE_STATUSES = [
+        'Belum Ready',
+        'Sudah Ready',
+        'Sudah Diambil',
+        'Bermasalah',
+    ];
+
     public function index(Request $request)
     {
         $search = $request->input('search');
@@ -103,8 +111,44 @@ class PembelianController extends Controller
         $barangs = Barang::orderBy('nama_barang', 'asc')->get();
         $tokos   = Toko::orderBy('nama_toko', 'asc')->get();
         $devices = Device::orderBy('nama_device', 'asc')->get();
+        $grupModalPerBarangStatus = Pembelian::query()
+            ->select('nama_barang', 'status')
+            ->selectRaw('COUNT(*) as jumlah_unit, SUM(total_modal) as total_modal')
+            ->whereNotNull('nama_barang')
+            ->where('nama_barang', '<>', '')
+            ->whereNotIn('status', ['Jual', 'Selesai'])
+            ->groupBy('nama_barang', 'status')
+            ->orderBy('nama_barang')
+            ->get();
+        $rataRataModalPerStatus = collect([
+            'Semua' => $this->averageModalPerProduct($grupModalPerBarangStatus),
+        ]);
+        foreach (self::AVERAGE_STATUSES as $status) {
+            $rataRataModalPerStatus[$status] = $this->averageModalPerProduct(
+                $grupModalPerBarangStatus->where('status', $status)
+            );
+        }
+        $filterStatusAverage = array_merge(['Semua'], self::AVERAGE_STATUSES);
 
-        return view('pembelian.index', compact('pembelians', 'barangs', 'tokos', 'devices', 'search', 'selectedStatuses', 'selectedSort', 'selectedSortBy', 'selectedSortDirection'));
+        return view('pembelian.index', compact('pembelians', 'barangs', 'tokos', 'devices', 'search', 'selectedStatuses', 'selectedSort', 'selectedSortBy', 'selectedSortDirection', 'rataRataModalPerStatus', 'filterStatusAverage'));
+    }
+
+    private function averageModalPerProduct(Collection $purchaseGroups): Collection
+    {
+        return $purchaseGroups
+            ->groupBy('nama_barang')
+            ->map(function (Collection $productGroups, string $namaBarang): object {
+                $jumlahUnit = (int) $productGroups->sum(fn ($group) => (int) $group->jumlah_unit);
+                $totalModal = (float) $productGroups->sum(fn ($group) => (float) $group->total_modal);
+
+                return (object) [
+                    'nama_barang' => $namaBarang,
+                    'jumlah_unit' => $jumlahUnit,
+                    'rata_rata_modal' => $jumlahUnit > 0 ? $totalModal / $jumlahUnit : 0,
+                ];
+            })
+            ->sortBy('nama_barang')
+            ->values();
     }
 
     public function lampiran(string $filename)

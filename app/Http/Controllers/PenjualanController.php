@@ -158,6 +158,7 @@ class PenjualanController extends Controller
                     'total_modal'   => $modalVal,
                     'harga_jual'    => $hargaJualVal,
                     'total_profit'  => $profitVal,
+                    'kuantitas'     => $it['kuantitas'] ?? null,
                     'file_lampiran' => $lampiranVal,
                 ];
             }

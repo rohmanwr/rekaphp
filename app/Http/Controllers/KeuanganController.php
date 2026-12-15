@@ -12,12 +12,21 @@ use Carbon\Carbon;
 
 class KeuanganController extends Controller
 {
+    private const STATUS_ASET_HP = [
+        'Belum Ready',
+        'Sudah Ready',
+        'Sudah Diambil',
+        'Bermasalah',
+    ];
+
     public function index(Request $request)
     {
         $tanggal = $request->input('tanggal', Carbon::now()->format('Y-m-d'));
 
-        // Ambil data keuangan berdasarkan tanggal yang dipilih
-        $keuangan = Keuangan::where('tanggal_input', $tanggal)->first();
+        // Muat nilai tersimpan hanya saat tanggal dipilih secara eksplisit.
+        $keuangan = $request->has('tanggal')
+            ? Keuangan::where('tanggal_input', $tanggal)->first()
+            : null;
 
         // Ambil SEMUA riwayat data keuangan untuk tabel progress harian
         $riwayatKeuangan = Keuangan::orderBy('tanggal_input', 'desc')->get();
@@ -43,11 +52,16 @@ class KeuanganController extends Controller
         }
 
         // =========================================================================
-        // AMBIL TOTAL ASET HANDPHONE (STATUS: "Sudah Diambil")
+        // Ambil aset handphone yang belum selesai dijual.
         // =========================================================================
-        $asetHpItems = Pembelian::where('status', 'Sudah Diambil')->get();
+        $asetHpItems = Pembelian::whereIn('status', self::STATUS_ASET_HP)->get();
         $totalUnitAsetHp = $asetHpItems->count();
         $totalModalAsetHp = (float) $asetHpItems->sum('total_modal');
+
+        if ($keuangan) {
+            $totalModalAsetHp = $this->savedAssetTotal($keuangan);
+            $totalUnitAsetHp = $keuangan->total_unit_aset_hp;
+        }
 
         // Daftar Bank Dropdown
         $daftarBank = [
@@ -111,13 +125,21 @@ class KeuanganController extends Controller
         }
 
         // =========================================================================
+        $keuanganSebelumnya = Keuangan::where('tanggal_input', $tanggal)->first();
+
         // CEK APAKAH USER MENGKLIK TOMBOL DELETE ASET HP SEBELUM MENYIMPAN
         // =========================================================================
         $isAsetHpDeleted = $request->input('is_aset_hp_deleted', '0');
         if ($isAsetHpDeleted == '1' || $isAsetHpDeleted === 1) {
             $totalModalAsetHp = 0;
+            $totalUnitAsetHp = 0;
+        } elseif ($keuanganSebelumnya) {
+            $totalModalAsetHp = $this->savedAssetTotal($keuanganSebelumnya);
+            $totalUnitAsetHp = $keuanganSebelumnya->total_unit_aset_hp;
         } else {
-            $totalModalAsetHp = (float) Pembelian::where('status', 'Sudah Diambil')->sum('total_modal');
+            $asetHpItems = Pembelian::whereIn('status', self::STATUS_ASET_HP)->get();
+            $totalModalAsetHp = (float) $asetHpItems->sum('total_modal');
+            $totalUnitAsetHp = $asetHpItems->count();
         }
 
         // Total bersih aset = modal aset HP + bank - hutang
@@ -129,6 +151,8 @@ class KeuanganController extends Controller
                 'tempat_aset'       => $tempatAset,
                 'hutang'            => $hutang,
                 'total_bersih_aset' => $totalBersihAset,
+                'total_modal_aset_hp' => $totalModalAsetHp,
+                'total_unit_aset_hp' => $totalUnitAsetHp,
             ]
         );
 
@@ -214,6 +238,18 @@ class KeuanganController extends Controller
             'jumlahUnit' => $jumlahUnit,
             'totalProfitNominal' => $totalProfitNominal,
         ];
+    }
+
+    private function savedAssetTotal(Keuangan $keuangan): float
+    {
+        if ($keuangan->total_modal_aset_hp !== null) {
+            return (float) $keuangan->total_modal_aset_hp;
+        }
+
+        $totalTempatAset = array_sum($keuangan->tempat_aset ?? []);
+        $totalHutang = array_sum($keuangan->hutang ?? []);
+
+        return (float) $keuangan->total_bersih_aset - $totalTempatAset + $totalHutang;
     }
 
     private function returnProfitForPaymentDate(string $tanggal): float

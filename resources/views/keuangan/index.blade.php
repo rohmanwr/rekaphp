@@ -313,9 +313,9 @@
                 <!-- 1. Aset Handphone -->
                 <div class="card border-0 shadow-sm mb-4 bg-light border-start border-4 border-info position-relative" id="cardAsetHp">
                     <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-                        <h5 class="fw-bold mb-0 text-info"><i class="bi bi-phone me-2"></i> Aset Handphone (Status: Sudah Diambil)</h5>
+                        <h5 class="fw-bold mb-0 text-info"><i class="bi bi-phone me-2"></i> Aset Handphone (4 Status Pembelian)</h5>
                         <div class="d-flex align-items-center gap-2">
-                            <span class="badge bg-info text-dark fw-semibold px-3 py-2 fs-6" id="badgeUnitAsetHp">{{ $totalUnitAsetHp ?? 0 }} Unit Ready</span>
+                            <span class="badge bg-info text-dark fw-semibold px-3 py-2 fs-6" id="badgeUnitAsetHp">{{ $totalUnitAsetHp === null ? '—' : $totalUnitAsetHp }} Unit Aset</span>
                             <button type="button" class="btn btn-outline-danger btn-sm" id="btnDeleteAsetHp" title="Hapus Aset HP (Ubah Nilai Jadi 0)">
                                 <i class="bi bi-trash"></i>
                             </button>
@@ -324,8 +324,8 @@
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-center">
                             <div>
-                                <span class="text-muted small d-block">Total Nilai Modal HP Ready:</span>
-                                <small class="text-muted" style="font-size: 0.75rem;">Diambil otomatis dari Rekap Pembelian status "Sudah Diambil"</small>
+                                <span class="text-muted small d-block">Total Nilai Modal HP:</span>
+                                <small class="text-muted" style="font-size: 0.75rem;">Dihitung dari status Belum Ready, Sudah Ready, Sudah Diambil, dan Bermasalah.</small>
                             </div>
                             <div class="fw-bold text-info fs-4" id="displayModalAsetHp">
                                 Rp {{ number_format($totalModalAsetHp ?? 0, 0, ',', '.') }}
@@ -342,7 +342,7 @@
                     </div>
                     <div class="card-body" id="bankContainer">
                         @php
-                        $savedBanks = (isset($keuangan) && !empty($keuangan->tempat_aset)) ?$keuangan->tempat_aset : ['Bank Jago' => 0];
+                        $savedBanks = (isset($keuangan) && !empty($keuangan->tempat_aset)) ?$keuangan->tempat_aset : ['' => null];
                         $bankKeys = array_keys($savedBanks);
                         $bankValues = array_values($savedBanks);
                         $daftarPreset =$daftarBank ?? ['Bank Jago', 'Bank BCA', 'Bank UOB', 'Bank Mandiri', 'Bank BNI', 'BSI', 'SeaBank', 'Blu by BCA', 'GoPay / DANA / OVO'];
@@ -351,25 +351,25 @@
                         @for ($i = 0; $i < count($bankKeys);$i++)
                             @php
                             $bName=$bankKeys[$i];
-                            $bNom=$bankValues[$i];$isPreset=in_array($bName,$daftarPreset);
+                            $bNom=$bankValues[$i];$isPreset=in_array($bName,$daftarPreset);$isManual=!$isPreset && $bName !== '';
                             @endphp
                             <div class="row g-2 mb-3 bank-row align-items-center">
                             <div class="col-md-5">
                                 <select class="form-select bank-select" onchange="checkManualBank(this)" required>
-                                    <option value="" disabled>-- Pilih Bank --</option>
+                                    <option value="" disabled {{ $bName === '' ? 'selected' : '' }}>-- Pilih Bank --</option>
                                     @foreach ($daftarPreset as $bankOption)
                                     <option value="{{ $bankOption }}" {{ $isPreset &&$bName == $bankOption ? 'selected' : '' }}>{{ $bankOption }}</option>
                                     @endforeach
-                                    <option value="MANUAL" {{ !$isPreset ? 'selected' : '' }}>Lainnya (Ketik Manual)</option>
+                                    <option value="MANUAL" {{ $isManual ? 'selected' : '' }}>Lainnya (Ketik Manual)</option>
                                 </select>
 
-                                <input type="text" class="form-control mt-2 bank-manual-input {{ $isPreset ? 'd-none' : '' }}"
-                                    value="{{ $bName }}" placeholder="Ketik Manual..." {{ !$isPreset ? 'required' : '' }}>
+                                <input type="text" class="form-control mt-2 bank-manual-input {{ $isManual ? '' : 'd-none' }}"
+                                    value="{{ $isManual ? $bName : '' }}" placeholder="Ketik Manual..." {{ $isManual ? 'required' : '' }}>
                             </div>
                             <div class="col-md-6">
                                 <div class="input-group">
                                     <span class="input-group-text">Rp</span>
-                                    <input type="text" name="bank_nominal[]" class="form-control input-rupiah" value="{{ number_format($bNom, 0, ',', '.') }}" placeholder="0" required autocomplete="off">
+                                    <input type="text" name="bank_nominal[]" class="form-control input-rupiah" value="{{ $bNom === null || $bNom === '' ? '' : number_format($bNom, 0, ',', '.') }}" placeholder="0" required autocomplete="off">
                                 </div>
                             </div>
                             <div class="col-md-1 text-center">
@@ -452,11 +452,12 @@
                 </div>
             </div>
 
-            <!-- Total Aset HP (Status: Sudah Diambil) -->
+            <!-- Total Aset HP dari empat status pembelian -->
             <div class="mb-3 pb-3 border-bottom">
-                <span class="text-muted small d-block fw-semibold"><i class="bi bi-phone me-1"></i> ASET HANDPHONE (Status: Sudah Diambil)</span>
+                <span class="text-muted small d-block fw-semibold"><i class="bi bi-phone me-1"></i> ASET HANDPHONE (4 STATUS PEMBELIAN)</span>
+                <small class="text-muted">Belum Ready, Sudah Ready, Sudah Diambil, dan Bermasalah</small>
                 <div class="d-flex justify-content-between align-items-center mt-1">
-                    <span class="fw-semibold text-secondary" id="summaryUnitAsetHp">{{ $totalUnitAsetHp ?? 0 }} Unit Total</span>
+                    <span class="fw-semibold text-secondary" id="summaryUnitAsetHp">{{ $totalUnitAsetHp === null ? '—' : $totalUnitAsetHp }} Unit Aset</span>
                     <span class="fw-bold text-info fs-5" id="summaryModalAsetHp">Rp {{ number_format($totalModalAsetHp ?? 0, 0, ',', '.') }}</span>
                 </div>
             </div>
@@ -626,8 +627,8 @@ $modalAsetHpVal = (float)($totalModalAsetHp ?? 0);
 
                     document.getElementById('displayModalAsetHp').textContent = 'Rp 0';
                     document.getElementById('summaryModalAsetHp').textContent = 'Rp 0';
-                    document.getElementById('badgeUnitAsetHp').textContent = '0 Unit Ready';
-                    document.getElementById('summaryUnitAsetHp').textContent = '0 Unit Total';
+                    document.getElementById('badgeUnitAsetHp').textContent = '0 Unit Aset';
+                    document.getElementById('summaryUnitAsetHp').textContent = '0 Unit Aset';
 
                     btnDeleteAsetHp.disabled = true;
                     btnDeleteAsetHp.classList.replace('btn-outline-danger', 'btn-secondary');

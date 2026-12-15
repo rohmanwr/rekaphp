@@ -24,6 +24,10 @@
             <i class="bi bi-exclamation-triangle-fill me-1"></i> Cek Duplikat IMEI
         </button>
 
+        <button type="button" class="btn btn-outline-success btn-sm fw-semibold py-2" data-bs-toggle="modal" data-bs-target="#modalAverageHarga">
+            <i class="bi bi-calculator me-1"></i> Average
+        </button>
+
         <a href="{{ route('pembelian.create') }}" class="btn btn-primary btn-sm fw-bold py-2">
             <i class="bi bi-plus-lg me-1"></i> Tambah Beli
         </a>
@@ -36,6 +40,86 @@
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
 </div>
 @endif
+
+<div class="modal fade" id="modalAverageHarga" tabindex="-1" aria-labelledby="modalAverageHargaLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="modalAverageHargaLabel">
+                    <i class="bi bi-calculator me-2 text-success"></i>Rata-rata Modal per Produk / Warna
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted small">Produk dan warna dikelompokkan berdasarkan Nama Barang. Filter Semua mengikuti data pada rekap selain status Jual dan Selesai.</p>
+                <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Filter status rata-rata modal">
+                    @foreach($filterStatusAverage as $filterStatus)
+                    <button
+                        type="button"
+                        class="btn btn-sm {{ $filterStatus === 'Semua' ? 'btn-success' : 'btn-outline-success' }}"
+                        data-average-filter="{{ $filterStatus }}"
+                        aria-pressed="{{ $filterStatus === 'Semua' ? 'true' : 'false' }}">
+                        {{ $filterStatus }}
+                    </button>
+                    @endforeach
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-striped table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Produk / Warna</th>
+                                <th class="text-center">Jumlah Unit</th>
+                                <th class="text-end">Rata-rata Modal</th>
+                            </tr>
+                        </thead>
+                        @foreach($rataRataModalPerStatus as $filterStatus => $rataRataBarangList)
+                        <tbody data-average-status="{{ $filterStatus }}" {{ $filterStatus === 'Semua' ? '' : 'hidden' }}>
+                            @forelse($rataRataBarangList as $rataRataBarang)
+                            <tr>
+                                <td class="fw-semibold">{{ $rataRataBarang->nama_barang }}</td>
+                                <td class="text-center">{{ number_format($rataRataBarang->jumlah_unit, 0, ',', '.') }}</td>
+                                <td class="text-end fw-bold text-success">Rp {{ number_format($rataRataBarang->rata_rata_modal, 0, ',', '.') }}</td>
+                            </tr>
+                            @empty
+                            <tr>
+                                <td colspan="3" class="text-center text-muted py-4">Belum ada data pembelian untuk dihitung.</td>
+                            </tr>
+                            @endforelse
+                        </tbody>
+                        @endforeach
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const averageFilterButtons = document.querySelectorAll('[data-average-filter]');
+        const averageStatusBodies = document.querySelectorAll('[data-average-status]');
+
+        averageFilterButtons.forEach(button => {
+            button.addEventListener('click', function() {
+                const selectedStatus = this.dataset.averageFilter;
+
+                averageFilterButtons.forEach(filterButton => {
+                    const isSelected = filterButton === this;
+                    filterButton.classList.toggle('btn-success', isSelected);
+                    filterButton.classList.toggle('btn-outline-success', !isSelected);
+                    filterButton.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+                });
+
+                averageStatusBodies.forEach(body => {
+                    body.hidden = body.dataset.averageStatus !== selectedStatus;
+                });
+            });
+        });
+    });
+</script>
 
 @php
 $sortQuery = array_filter(['sort' => $selectedSort]);

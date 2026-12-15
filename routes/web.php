@@ -101,6 +101,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/penjualan/retur', [PenjualanController::class, 'storeRetur'])->name('penjualan.retur.store');
 
         Route::delete('/invoice/{id}', [PembelianController::class, 'destroyInvoice'])->name('invoice.destroy');
+        Route::get('/penjualan/lampiran/{filename}', [PembelianController::class, 'lampiran'])
+            ->where('filename', '[A-Za-z0-9._-]+')
+            ->name('penjualan.lampiran');
         Route::get('/penjualan/histori', [PenjualanController::class, 'historiPenjualan'])->name('penjualan.histori');
         Route::put('/penjualan/update-histori-item/{invoiceId}', [PenjualanController::class, 'updateHistoriItem'])->name('penjualan.update-histori-item');
     });
