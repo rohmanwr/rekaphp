@@ -20,14 +20,14 @@ class PembelianController extends Controller
     private const AVERAGE_STATUSES = [
         'Belum Ready',
         'Sudah Ready',
-        'Sudah Diambil',
+        'On Hand',
         'Bermasalah',
     ];
 
     public function index(Request $request)
     {
         $search = $request->input('search');
-        $availableStatuses = ['Belum Ready', 'Sudah Ready', 'Sudah Diambil', 'Bermasalah', 'Jual', 'Selesai', 'Retur'];
+        $availableStatuses = ['Belum Ready', 'Sudah Ready', 'On Hand', 'Bermasalah', 'Jual', 'Selesai', 'Retur'];
         $requestedStatuses = $request->input('status', []);
         $selectedStatuses = collect(is_array($requestedStatuses) ? $requestedStatuses : [$requestedStatuses])
             ->filter(fn ($status) => is_string($status) && in_array($status, $availableStatuses, true))
@@ -323,7 +323,7 @@ class PembelianController extends Controller
         $status = $request->input('status');
 
         $request->validate([
-            'status' => 'required|in:Belum Ready,Sudah Ready,Sudah Diambil,Bermasalah,Jual,Selesai',
+            'status' => 'required|in:Belum Ready,Sudah Ready,On Hand,Bermasalah,Jual,Selesai',
         ]);
 
         $pembelian = Pembelian::findOrFail($id);
@@ -361,7 +361,7 @@ class PembelianController extends Controller
         }
 
         $request->validate([
-            'status_massal' => 'required|in:Belum Ready,Sudah Ready,Sudah Diambil,Bermasalah,Jual,Selesai',
+            'status_massal' => 'required|in:Belum Ready,Sudah Ready,On Hand,Bermasalah,Jual,Selesai',
         ]);
 
         $updatableIds = [];
@@ -531,7 +531,7 @@ class PembelianController extends Controller
             'tanggal_beli' => 'required|date',
             'total_modal'  => 'required',
             'titipan'      => ['required', Rule::in($titipanOptions)],
-            'status'       => 'required|in:Belum Ready,Sudah Ready,Sudah Diambil,Bermasalah,Jual,Selesai',
+            'status'       => 'required|in:Belum Ready,Sudah Ready,On Hand,Bermasalah,Jual,Selesai',
             'detail_imei'  => 'nullable|string',
         ]);
 
@@ -792,7 +792,7 @@ class PembelianController extends Controller
     public function restoreStatus(Request $request, $id)
     {
         $request->validate([
-            'status' => 'required|in:Belum Ready,Sudah Ready,Sudah Diambil,Bermasalah,Jual,Selesai',
+            'status' => 'required|in:Belum Ready,Sudah Ready,On Hand,Bermasalah,Jual,Selesai',
         ]);
 
         $pembelian = Pembelian::findOrFail($id);

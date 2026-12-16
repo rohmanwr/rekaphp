@@ -18,7 +18,7 @@ class KeuanganAssetTotalTest extends TestCase
         $statusAmounts = [
             'Belum Ready' => 100,
             'Sudah Ready' => 200,
-            'Sudah Diambil' => 300,
+            'On Hand' => 300,
             'Bermasalah' => 400,
             'Jual' => 500,
             'Selesai' => 600,
@@ -42,7 +42,7 @@ class KeuanganAssetTotalTest extends TestCase
             ->assertOk()
             ->assertViewHas('totalUnitAsetHp', 4)
             ->assertViewHas('totalModalAsetHp', fn ($total) => (float) $total === 1000.0)
-            ->assertSee('Belum Ready, Sudah Ready, Sudah Diambil, dan Bermasalah')
+            ->assertSee('Belum Ready, Sudah Ready, On Hand, dan Bermasalah')
             ->assertSee('name="bank_nominal[]" class="form-control input-rupiah" value=""', false);
 
         $this->actingAs($admin)->post(route('keuangan.store'), [

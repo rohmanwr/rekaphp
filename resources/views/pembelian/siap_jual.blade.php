@@ -295,7 +295,7 @@
                                         <option value="" disabled selected>Pilih Status...</option>
                                         <option value="Belum Ready">⏳ Belum Ready</option>
                                         <option value="Sudah Ready">✅ Sudah Ready</option>
-                                        <option value="Sudah Diambil">📦 Sudah Diambil</option>
+                                        <option value="On Hand">📦 On Hand</option>
                                         <option value="Bermasalah">⚠️ Bermasalah</option>
                                     </select>
                                     <button type="button" data-restore-id="{{ $item->id }}" data-restore-view="desktop" class="btn btn-outline-secondary px-2" title="Eksekusi Pengembalian Status">
@@ -393,7 +393,7 @@
                             <option value="" disabled selected>Ubah status</option>
                             <option value="Belum Ready">Belum Ready</option>
                             <option value="Sudah Ready">Sudah Ready</option>
-                            <option value="Sudah Diambil">Sudah Diambil</option>
+                            <option value="On Hand">On Hand</option>
                             <option value="Bermasalah">Bermasalah</option>
                         </select>
                         <button type="button" data-restore-id="{{ $item->id }}" data-restore-view="mobile" class="btn btn-outline-secondary" title="Kembalikan status">
@@ -423,7 +423,7 @@
                     <option value="" disabled selected>-- Ubah Status --</option>
                     <option value="Belum Ready">⏳ Belum Ready</option>
                     <option value="Sudah Ready">✅ Sudah Ready</option>
-                    <option value="Sudah Diambil">📦 Sudah Diambil</option>
+                    <option value="On Hand">📦 On Hand</option>
                     <option value="Bermasalah">⚠️ Bermasalah</option>
                 </select>
                 <button type="button" id="btnUpdateMassalStatus" class="btn btn-outline-warning btn-sm fw-bold">Update Status</button>

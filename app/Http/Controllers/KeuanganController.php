@@ -15,7 +15,7 @@ class KeuanganController extends Controller
     private const STATUS_ASET_HP = [
         'Belum Ready',
         'Sudah Ready',
-        'Sudah Diambil',
+        'On Hand',
         'Bermasalah',
     ];
 

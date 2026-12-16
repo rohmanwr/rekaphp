@@ -392,7 +392,7 @@
                         <label class="form-label fw-semibold small">Kembalikan Ke Status Baru:</label>
                         <select name="status" class="form-select form-select-sm fw-semibold" required>
                             <option value="Sudah Ready" selected>✅ Sudah Ready (Siap Dijual Kembali)</option>
-                            <option value="Sudah Diambil">📦 Sudah Diambil</option>
+                            <option value="On Hand">📦 On Hand</option>
                             <option value="Belum Ready">⏳ Belum Ready</option>
                             <option value="Bermasalah">⚠️ Bermasalah</option>
                         </select>

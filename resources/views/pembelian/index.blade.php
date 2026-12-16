@@ -201,7 +201,7 @@ $sortableHeaders = [
         $countSemua = (clone $baseCountQuery)->count();
         $countBelumReady = (clone $baseCountQuery)->where('status', 'Belum Ready')->count();
         $countSudahReady = (clone $baseCountQuery)->where('status', 'Sudah Ready')->count();
-        $countSudahDiambil= (clone $baseCountQuery)->where('status', 'Sudah Diambil')->count();
+        $countOnHand = (clone $baseCountQuery)->where('status', 'On Hand')->count();
         $countBermasalah = (clone $baseCountQuery)->where('status', 'Bermasalah')->count();
         $countJual = \App\Models\Pembelian::where('status', 'Jual')->count();
         $countSelesai = \App\Models\Pembelian::where('status', 'Selesai')->count();
@@ -227,9 +227,9 @@ $sortableHeaders = [
                 ✅ Sudah Ready <span class="badge bg-light text-dark ms-1">{{ $countSudahReady }}</span>
             </a>
 
-            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('Sudah Diambil'), $sortQuery))) }}"
-                class="btn btn-sm rounded-pill flex-shrink-0 {{ in_array('Sudah Diambil', $selectedStatuses, true) ? 'btn-primary fw-bold' : 'btn-outline-primary' }}">
-                📦 Sudah Diambil <span class="badge bg-light text-dark ms-1">{{ $countSudahDiambil }}</span>
+            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('On Hand'), $sortQuery))) }}"
+                class="btn btn-sm rounded-pill flex-shrink-0 {{ in_array('On Hand', $selectedStatuses, true) ? 'btn-primary fw-bold' : 'btn-outline-primary' }}">
+                📦 On Hand <span class="badge bg-light text-dark ms-1">{{ $countOnHand }}</span>
             </a>
 
             <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('Bermasalah'), $sortQuery))) }}"
@@ -425,7 +425,7 @@ $sortableHeaders = [
                                     @if($item->status == 'Retur')<option value="Retur" selected disabled>↩️ Retur</option>@endif
                                     <option value="Belum Ready" {{ $item->status == 'Belum Ready' ? 'selected' : '' }}>⏳ Belum Ready</option>
                                     <option value="Sudah Ready" {{ $item->status == 'Sudah Ready' ? 'selected' : '' }}>✅ Sudah Ready</option>
-                                    <option value="Sudah Diambil" {{ $item->status == 'Sudah Diambil' ? 'selected' : '' }}>📦 Sudah Diambil</option>
+                                    <option value="On Hand" {{ $item->status == 'On Hand' ? 'selected' : '' }}>📦 On Hand</option>
                                     <option value="Bermasalah" {{ $item->status == 'Bermasalah' ? 'selected' : '' }}>⚠️ Bermasalah</option>
                                     <option value="Jual" {{ $item->status == 'Jual' ? 'selected' : '' }}>🏷️ Jual</option>
                                     <option value="Selesai" {{ $item->status == 'Selesai' ? 'selected' : '' }}>🏁 Selesai</option>
@@ -568,7 +568,7 @@ $sortableHeaders = [
                         @if($item->status == 'Retur')<option value="Retur" selected disabled>↩️ Retur</option>@endif
                         <option value="Belum Ready" {{ $item->status == 'Belum Ready' ? 'selected' : '' }}>⏳ Belum Ready</option>
                         <option value="Sudah Ready" {{ $item->status == 'Sudah Ready' ? 'selected' : '' }}>✅ Sudah Ready</option>
-                        <option value="Sudah Diambil" {{ $item->status == 'Sudah Diambil' ? 'selected' : '' }}>📦 Sudah Diambil</option>
+                        <option value="On Hand" {{ $item->status == 'On Hand' ? 'selected' : '' }}>📦 On Hand</option>
                         <option value="Bermasalah" {{ $item->status == 'Bermasalah' ? 'selected' : '' }}>⚠️ Bermasalah</option>
                         <option value="Jual" {{ $item->status == 'Jual' ? 'selected' : '' }}>🏷️ Jual</option>
                         <option value="Selesai" {{ $item->status == 'Selesai' ? 'selected' : '' }}>🏁 Selesai</option>
@@ -606,7 +606,7 @@ $sortableHeaders = [
                     <option value="" disabled selected>-- Status Baru --</option>
                     <option value="Belum Ready">⏳ Belum Ready</option>
                     <option value="Sudah Ready">✅ Sudah Ready</option>
-                    <option value="Sudah Diambil">📦 Sudah Diambil</option>
+                    <option value="On Hand">📦 On Hand</option>
                     <option value="Bermasalah">⚠️ Bermasalah</option>
                     <option value="Jual">🏷️ Jual</option>
                     <option value="Selesai">🏁 Selesai</option>
@@ -810,7 +810,7 @@ $sortableHeaders = [
                             <select name="status" class="form-select" required>
                                 <option value="Belum Ready" {{ $item->status == 'Belum Ready' ? 'selected' : '' }}>⏳ Belum Ready</option>
                                 <option value="Sudah Ready" {{ $item->status == 'Sudah Ready' ? 'selected' : '' }}>✅ Sudah Ready</option>
-                                <option value="Sudah Diambil" {{ $item->status == 'Sudah Diambil' ? 'selected' : '' }}>📦 Sudah Diambil</option>
+                                <option value="On Hand" {{ $item->status == 'On Hand' ? 'selected' : '' }}>📦 On Hand</option>
                                 <option value="Bermasalah" {{ $item->status == 'Bermasalah' ? 'selected' : '' }}>⚠️ Bermasalah</option>
                                 <option value="Jual" {{ $item->status == 'Jual' ? 'selected' : '' }}>🏷️ Jual</option>
                                 <option value="Selesai" {{ $item->status == 'Selesai' ? 'selected' : '' }}>🏁 Selesai</option>

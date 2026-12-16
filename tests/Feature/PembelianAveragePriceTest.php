@@ -37,7 +37,7 @@ class PembelianAveragePriceTest extends TestCase
             ->assertSee('Average')
             ->assertSee('Belum Ready')
             ->assertSee('Sudah Ready')
-            ->assertSee('Sudah Diambil')
+            ->assertSee('On Hand')
             ->assertSee('Bermasalah')
             ->assertSee('iPhone 15 Pro - Natural Titanium')
             ->assertSee('Rp 11.000.000')
@@ -55,7 +55,7 @@ class PembelianAveragePriceTest extends TestCase
                     && (float) $blueTitanium->rata_rata_modal === 14000000.0
                     && (int) $blackTitanium->jumlah_unit === 1
                     && (int) $belumReadyProducts->firstWhere('nama_barang', 'iPhone 15 Pro - Natural Titanium')->jumlah_unit === 1
-                    && $averages['Sudah Diambil']->isEmpty()
+                    && $averages['On Hand']->isEmpty()
                     && $averages['Bermasalah']->isEmpty();
             });
     }

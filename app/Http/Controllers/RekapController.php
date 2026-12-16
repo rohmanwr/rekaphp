@@ -35,7 +35,7 @@ class RekapController extends Controller
         [$startDatePenjualan, $endDatePenjualan] = $dateRange('penjualan');
         [$startDateProfit, $endDateProfit] = $dateRange('profit');
 
-        $totalQtyPembelian = Pembelian::whereIn('status', ['Sudah Diambil', 'Selesai'])
+        $totalQtyPembelian = Pembelian::whereIn('status', ['On Hand', 'Selesai'])
             ->whereBetween('tanggal_beli', [$startDatePembelian, $endDatePembelian])
             ->count();
 

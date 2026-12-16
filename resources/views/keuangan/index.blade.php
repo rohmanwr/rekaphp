@@ -325,7 +325,7 @@
                         <div class="d-flex justify-content-between align-items-center">
                             <div>
                                 <span class="text-muted small d-block">Total Nilai Modal HP:</span>
-                                <small class="text-muted" style="font-size: 0.75rem;">Dihitung dari status Belum Ready, Sudah Ready, Sudah Diambil, dan Bermasalah.</small>
+                                <small class="text-muted" style="font-size: 0.75rem;">Dihitung dari status Belum Ready, Sudah Ready, On Hand, dan Bermasalah.</small>
                             </div>
                             <div class="fw-bold text-info fs-4" id="displayModalAsetHp">
                                 Rp {{ number_format($totalModalAsetHp ?? 0, 0, ',', '.') }}
@@ -455,7 +455,7 @@
             <!-- Total Aset HP dari empat status pembelian -->
             <div class="mb-3 pb-3 border-bottom">
                 <span class="text-muted small d-block fw-semibold"><i class="bi bi-phone me-1"></i> ASET HANDPHONE (4 STATUS PEMBELIAN)</span>
-                <small class="text-muted">Belum Ready, Sudah Ready, Sudah Diambil, dan Bermasalah</small>
+                <small class="text-muted">Belum Ready, Sudah Ready, On Hand, dan Bermasalah</small>
                 <div class="d-flex justify-content-between align-items-center mt-1">
                     <span class="fw-semibold text-secondary" id="summaryUnitAsetHp">{{ $totalUnitAsetHp === null ? '—' : $totalUnitAsetHp }} Unit Aset</span>
                     <span class="fw-bold text-info fs-5" id="summaryModalAsetHp">Rp {{ number_format($totalModalAsetHp ?? 0, 0, ',', '.') }}</span>

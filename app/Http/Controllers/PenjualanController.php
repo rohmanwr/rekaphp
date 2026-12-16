@@ -584,7 +584,7 @@ class PenjualanController extends Controller
             'tanggal_beli'    => 'required|date',
             'total_modal'     => 'required|numeric',
             'detail_imei'     => 'nullable|string|max:250',
-            'status'          => 'required|in:Belum Ready,Sudah Ready,Sudah Diambil,Bermasalah,Jual',
+            'status'          => 'required|in:Belum Ready,Sudah Ready,On Hand,Bermasalah,Jual',
             'file_lampiran.*' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
         ]);
 
