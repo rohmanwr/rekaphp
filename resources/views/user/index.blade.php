@@ -182,6 +182,8 @@
                             @php $statusVal = strtolower($user->status ?? 'active'); @endphp
                             @if($statusVal === 'active')
                             <span class="badge bg-success-subtle text-success px-3 py-2 rounded-pill fw-semibold">Aktif</span>
+                            @elseif($statusVal === 'pending')
+                            <span class="badge bg-warning-subtle text-warning-emphasis px-3 py-2 rounded-pill fw-semibold">Menunggu Persetujuan</span>
                             @else
                             <span class="badge bg-danger-subtle text-danger px-3 py-2 rounded-pill fw-semibold">Nonaktif</span>
                             @endif
@@ -207,6 +209,15 @@
                                     </button>
                                 </form>
 
+                                @if($statusVal === 'pending' && strtolower(auth()->user()->role ?? '') === 'admin')
+                                <form action="{{ route('user.approve', $user->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Setujui pendaftaran {{ $user->name }}?');">
+                                    @csrf
+                                    @method('PATCH')
+                                    <button type="submit" class="btn btn-sm btn-light border text-success shadow-sm" title="Setujui Pendaftaran" aria-label="Setujui pendaftaran {{ $user->name }}">
+                                        <i class="bi bi-check-circle-fill"></i>
+                                    </button>
+                                </form>
+                                @elseif($statusVal !== 'pending')
                                 <!-- Tombol Nonaktif / Aktifkan -->
                                 <form action="{{ route('user.toggle-status', $user->id) }}" method="POST" class="d-inline">
                                     @csrf
@@ -215,6 +226,7 @@
                                         <i class="bi {{ $statusVal === 'active' ? 'bi-slash-circle' : 'bi-check-circle-fill' }}"></i>
                                     </button>
                                 </form>
+                                @endif
 
                                 <!-- Tombol Hapus -->
                                 <form action="{{ route('user.destroy', $user->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus user {{ $user->name }}?')">
@@ -265,7 +277,7 @@
                                                     <label class="form-label fw-bold text-dark mb-1">
                                                         <i class="bi bi-shield-lock-fill text-warning me-1"></i> Hak Akses Halaman Sistem
                                                     </label>
-                                                    <p class="text-muted small mb-3">Secara *default* aktif (ON). Nonaktifkan toggle di bawah jika ingin membatasi akses halaman user ini:</p>
+                                                    <p class="text-muted small mb-3">Jika izin belum pernah diatur, semua halaman aktif. Pendaftar baru dimulai tanpa izin; pilih halaman yang boleh diakses:</p>
 
                                                     @php
                                                     $daftarHalaman = [
@@ -284,7 +296,7 @@
                                                     <div class="row g-2 border p-3 rounded-3 bg-light">
                                                         @foreach($daftarHalaman as $key => $label)
                                                         @php
-                                                        // Jika kosong/null (user lama/baru), centang (checked). Jika sudah diatur, cek di dalam array.
+                                                        // Null keeps legacy default access; an explicit empty array grants no pages.
                                                         $isChecked = $isNewOrEmpty ? true : in_array($key, $userPermissions);
                                                         @endphp
                                                         <div class="col-md-6">

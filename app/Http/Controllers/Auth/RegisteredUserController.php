@@ -7,7 +7,6 @@ use App\Models\User;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -41,13 +40,14 @@ class RegisteredUserController extends Controller
             'username' => $request->username,
             'email' => $request->email,
             'password' => Hash::make($request->password),
+            'role' => 'user',
+            'status' => 'pending',
+            'permissions' => [],
         ]);
 
         event(new Registered($user));
 
-        Auth::login($user);
-
-        // Diarahkan langsung ke halaman rekap pembelian utama
-        return redirect()->route('pembelian.index');
+        return redirect()->route('login')
+            ->with('status', 'Pendaftaran berhasil. Akun Anda menunggu persetujuan administrator sebelum dapat digunakan.');
     }
 }

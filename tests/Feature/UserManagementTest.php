@@ -32,4 +32,42 @@ class UserManagementTest extends TestCase
         $this->assertSame('active', $user->status);
         $this->assertTrue(Hash::check('abc', $user->password));
     }
+
+    public function test_admin_can_approve_pending_registration(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $pendingUser = User::factory()->create([
+            'role' => 'user',
+            'status' => 'pending',
+            'permissions' => [],
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('user.index'))
+            ->assertOk()
+            ->assertSee('Menunggu Persetujuan')
+            ->assertSee(route('user.approve', $pendingUser->id));
+
+        $this->actingAs($admin)
+            ->patch(route('user.approve', $pendingUser->id))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame('active', $pendingUser->fresh()->status);
+    }
+
+    public function test_non_admin_cannot_approve_pending_registration(): void
+    {
+        $userManager = User::factory()->create([
+            'role' => 'user',
+            'permissions' => ['user_management'],
+        ]);
+        $pendingUser = User::factory()->create(['status' => 'pending']);
+
+        $this->actingAs($userManager)
+            ->patch(route('user.approve', $pendingUser->id))
+            ->assertForbidden();
+
+        $this->assertSame('pending', $pendingUser->fresh()->status);
+    }
 }

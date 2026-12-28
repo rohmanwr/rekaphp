@@ -1,7 +1,7 @@
 <x-guest-layout>
     <div class="mb-4 text-center">
         <h3 class="fw-bold">📱 Rekap HP - Register</h3>
-        <p class="text-muted small">Buat akun baru untuk mulai mendata penjualan.</p>
+        <p class="text-muted small">Buat akun baru. Setelah mendaftar, tunggu persetujuan administrator sebelum dapat login dan menggunakan aplikasi.</p>
     </div>
 
     <form method="POST" action="{{ route('register') }}">

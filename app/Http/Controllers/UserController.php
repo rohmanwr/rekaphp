@@ -77,12 +77,30 @@ class UserController extends Controller
     public function toggleStatus($id)
     {
         $user = User::findOrFail($id);
+        if (strtolower($user->status ?? '') === 'pending') {
+            return redirect()->back()->with('error', 'Akun yang menunggu persetujuan harus disetujui terlebih dahulu.');
+        }
+
         // Ubah status bolak-balik antara active dan inactive
         $user->status = (strtolower($user->status ?? 'active') === 'active') ? 'inactive' : 'active';
         $user->save();
 
         $statusText = $user->status === 'active' ? 'diaktifkan' : 'dinonaktifkan';
         return redirect()->back()->with('success', 'User ' . $user->name . ' berhasil ' . $statusText . '!');
+    }
+
+    public function approve($id)
+    {
+        abort_unless(strtolower(auth()->user()->role ?? '') === 'admin', 403);
+
+        $user = User::findOrFail($id);
+        if (strtolower($user->status ?? '') !== 'pending') {
+            return redirect()->back()->with('error', 'Akun ini tidak sedang menunggu persetujuan.');
+        }
+
+        $user->update(['status' => 'active']);
+
+        return redirect()->back()->with('success', 'Pendaftaran ' . $user->name . ' berhasil disetujui. Atur hak akses halamannya sesuai kebutuhan.');
     }
 
     public function destroy($id)

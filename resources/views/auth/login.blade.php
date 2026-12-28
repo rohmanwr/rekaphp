@@ -131,6 +131,11 @@
             <p class="login-intro">Masuk ke akun Rohman Store untuk melanjutkan.</p>
         </div>
 
+        <div class="alert alert-info small" role="status">
+            <i class="bi bi-info-circle-fill me-1"></i>
+            Akun yang baru didaftarkan hanya dapat digunakan setelah disetujui administrator.
+        </div>
+
         <x-auth-session-status class="mb-4" :status="session('status')" />
 
         <form method="POST" action="{{ route('login') }}">

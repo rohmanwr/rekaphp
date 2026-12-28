@@ -50,6 +50,20 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        $user = Auth::user();
+        $status = strtolower($user->status ?? 'active');
+
+        if ($status !== 'active') {
+            Auth::logout();
+            RateLimiter::hit($this->throttleKey());
+
+            throw ValidationException::withMessages([
+                'username' => $status === 'pending'
+                    ? 'Pendaftaran Anda masih menunggu persetujuan administrator.'
+                    : 'Akun Anda tidak aktif. Hubungi administrator untuk bantuan.',
+            ]);
+        }
+
         RateLimiter::clear($this->throttleKey());
     }
 

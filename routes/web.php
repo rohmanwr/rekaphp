@@ -11,6 +11,7 @@ use App\Http\Controllers\Auth\DirectPasswordResetController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\KeuanganController;
 use App\Http\Controllers\ScanController;
+use App\Http\Middleware\EnsureUserIsApproved;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -27,7 +28,7 @@ Route::middleware('guest')->group(function () {
 // ==========================================
 // ROUTE UTAMA (Wajib LOGIN & Terverifikasi)
 // ==========================================
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'verified', EnsureUserIsApproved::class])->group(function () {
 
     // Dashboard & Rekap
     Route::get('/dashboard', [RekapController::class, 'index'])->name('dashboard');
@@ -127,6 +128,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/users', [UserController::class, 'store'])->name('user.store');
         Route::patch('/users/{id}/update-role', [UserController::class, 'updateRole'])->name('user.update-role');
         Route::put('/users/{id}', [UserController::class, 'update'])->name('user.update');
+        Route::patch('/users/{id}/approve', [UserController::class, 'approve'])->name('user.approve');
         Route::patch('/users/{id}/toggle-status', [UserController::class, 'toggleStatus'])->name('user.toggle-status');
         Route::patch('/users/{id}/reset-password', [UserController::class, 'resetPassword'])->name('user.reset-password');
         Route::delete('/users/{id}', [UserController::class, 'destroy'])->name('user.destroy');
