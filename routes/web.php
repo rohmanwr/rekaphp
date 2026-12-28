@@ -96,9 +96,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware(['permission:histori_penjualan'])->group(function () {
         // PERBAIKAN: Arahkan ke PenjualanController::class
         Route::patch('/invoice/{id}/lock', [PenjualanController::class, 'lockInvoice'])->name('invoice.lock');
+        Route::patch('/invoice/{id}/unlock', [PenjualanController::class, 'unlockInvoice'])->name('invoice.unlock');
         Route::patch('/penjualan/payment-status/{id}', [PenjualanController::class, 'updatePaymentStatus'])->name('penjualan.updatePaymentStatus');
         Route::get('/penjualan/retur', [PenjualanController::class, 'returIndex'])->name('penjualan.retur.index');
         Route::post('/penjualan/retur', [PenjualanController::class, 'storeRetur'])->name('penjualan.retur.store');
+        Route::delete('/penjualan/retur/{id}', [PenjualanController::class, 'cancelRetur'])->name('penjualan.retur.cancel');
 
         Route::delete('/invoice/{id}', [PembelianController::class, 'destroyInvoice'])->name('invoice.destroy');
         Route::get('/penjualan/lampiran/{filename}', [PembelianController::class, 'lampiran'])

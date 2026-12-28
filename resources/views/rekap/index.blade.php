@@ -41,85 +41,181 @@
     Periode aktif: <strong class="text-dark">{{ \Carbon\Carbon::parse($startDate)->format('d/m/Y') }} – {{ \Carbon\Carbon::parse($endDate)->format('d/m/Y') }}</strong>
 </div>
 
-<div class="row g-3" aria-label="Ringkasan utama">
-
-    <!-- 1. TOTAL QTY PEMBELIAN (HISTORI REKAP) -->
-    <div class="col-6 col-xl-3">
-        <div class="card border-0 shadow-sm h-100 card-dashboard border-start border-primary border-4">
-            <div class="card-body d-flex flex-column justify-content-between p-3">
-                <div>
-                    <div class="d-flex align-items-center justify-content-between mb-3">
+<section class="mb-3" aria-labelledby="purchaseSummaryHeading">
+    <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+        <h5 id="purchaseSummaryHeading" class="fw-bold mb-0"><i class="bi bi-box-seam text-primary me-2"></i>Data Pembelian</h5>
+        <span class="small text-muted">Dikelompokkan berdasarkan tanggal pembelian</span>
+    </div>
+    <div class="row g-3" aria-label="Ringkasan pembelian">
+        <div class="col-12 col-md-6">
+            <div class="card border-0 shadow-sm h-100 card-dashboard border-start border-primary border-4">
+                <div class="card-body p-3">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
                         <div>
                             <span class="text-muted small text-uppercase fw-bold tracking-wider">Qty Histori Rekap</span>
-                            <h3 class="fw-extrabold text-dark mb-0 mt-1">{{ number_format($totalQtyPembelian ?? 0, 0, ',', '.') }} <span class="fs-6 fw-normal text-muted">Unit</span></h3>
+                            <h3 class="fw-extrabold text-dark mb-2 mt-1">{{ number_format($totalQtyPembelian ?? 0, 0, ',', '.') }} <span class="fs-6 fw-normal text-muted">Unit</span></h3>
                         </div>
                         <div class="bg-primary bg-opacity-10 text-primary p-3 rounded-4 shadow-xs">
                             <i class="bi bi-box-seam fs-4"></i>
                         </div>
                     </div>
+                    <div class="border-top pt-2">
+                        @foreach($qtyHistoriPembelian as $status => $jumlah)
+                        <div class="small text-muted d-flex justify-content-between {{ $loop->first ? '' : 'pt-1' }}">
+                            <span>{{ $status }}</span><strong class="text-dark">{{ number_format($jumlah, 0, ',', '.') }} unit</strong>
+                        </div>
+                        @endforeach
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
-
-    <!-- 2. TOTAL PEMBELIAN (NOMINAL) -->
-    <div class="col-6 col-xl-3">
-        <div class="card border-0 shadow-sm h-100 card-dashboard border-start border-success border-4">
-            <div class="card-body d-flex flex-column justify-content-between p-3">
-                <div>
-                    <div class="d-flex align-items-center justify-content-between mb-3">
+        <div class="col-12 col-md-6">
+            <div class="card border-0 shadow-sm h-100 card-dashboard border-start border-success border-4">
+                <div class="card-body p-3">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
                         <div>
                             <span class="text-muted small text-uppercase fw-bold tracking-wider">Total Pembelian</span>
-                            <h4 class="fw-extrabold text-success mb-0 mt-1">Rp {{ number_format($totalNominalPembelian ?? 0, 0, ',', '.') }}</h4>
+                            <h4 class="fw-extrabold text-success mb-2 mt-1">Rp {{ number_format($totalNominalPembelian ?? 0, 0, ',', '.') }}</h4>
                         </div>
                         <div class="bg-success bg-opacity-10 text-success p-3 rounded-4 shadow-xs">
                             <i class="bi bi-wallet2 fs-4"></i>
                         </div>
                     </div>
+                    <div class="small text-muted d-flex justify-content-between border-top pt-2">
+                        <span>Jumlah unit dibeli</span><strong class="text-dark">{{ number_format($jumlahUnitPembelian ?? 0, 0, ',', '.') }} unit</strong>
+                    </div>
+                    <div class="small text-muted d-flex justify-content-between pt-1">
+                        <span>Sudah terjual (Selesai)</span><strong class="text-dark">{{ number_format($jumlahUnitTerjualPembelian ?? 0, 0, ',', '.') }} unit</strong>
+                    </div>
+                    <div class="small text-muted d-flex justify-content-between pt-1">
+                        <span>Masih proses / belum terjual</span><strong class="text-dark">{{ number_format($jumlahUnitProsesPembelian ?? 0, 0, ',', '.') }} unit</strong>
+                    </div>
+                    <div class="small text-muted d-flex justify-content-between pt-1">
+                        <span>Retur</span><strong class="text-dark">{{ number_format($jumlahUnitReturPembelian ?? 0, 0, ',', '.') }} unit</strong>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
+    <div class="row g-3 mt-0">
+        <div class="col-12">
+            <section class="dashboard-panel overflow-hidden" aria-labelledby="purchaseAverageHeading">
+                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 p-3 border-bottom">
+                    <div>
+                        <h6 id="purchaseAverageHeading" class="fw-bold mb-1">Rata-rata Modal per Unit per Barang</h6>
+                        <p class="small text-muted mb-0">Rincian jumlah unit, total modal, dan rata-rata modal untuk setiap nama barang.</p>
+                    </div>
+                    <div class="text-md-end">
+                        <div class="small text-muted">Rata-rata seluruh pembelian</div>
+                        <strong class="text-success">Rp {{ number_format($rataRataModalPembelian ?? 0, 0, ',', '.') }} / unit</strong>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover table-bordered mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Nama Barang</th>
+                                <th class="text-end">Jumlah Unit</th>
+                                <th class="text-end">Total Modal</th>
+                                <th class="text-end">Rata-rata Modal / Unit</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($rataRataModalPerBarang as $barang)
+                            <tr>
+                                <td>{{ $barang->nama_barang ?: 'Barang tanpa nama' }}</td>
+                                <td class="text-end">{{ number_format($barang->jumlah_unit, 0, ',', '.') }}</td>
+                                <td class="text-end">Rp {{ number_format($barang->total_modal, 0, ',', '.') }}</td>
+                                <td class="text-end fw-semibold text-success">Rp {{ number_format($barang->rata_rata_modal, 0, ',', '.') }}</td>
+                            </tr>
+                            @empty
+                            <tr>
+                                <td colspan="4" class="text-center text-muted py-4">Tidak ada data pembelian pada periode ini.</td>
+                            </tr>
+                            @endforelse
+                        </tbody>
+                        @if($rataRataModalPerBarang->isNotEmpty())
+                        <tfoot class="table-light fw-semibold">
+                            <tr>
+                                <td>Total periode</td>
+                                <td class="text-end">{{ number_format($jumlahUnitPembelian ?? 0, 0, ',', '.') }}</td>
+                                <td class="text-end">Rp {{ number_format($totalNominalPembelian ?? 0, 0, ',', '.') }}</td>
+                                <td class="text-end text-success">Rp {{ number_format($rataRataModalPembelian ?? 0, 0, ',', '.') }}</td>
+                            </tr>
+                        </tfoot>
+                        @endif
+                    </table>
+                </div>
+            </section>
+        </div>
+    </div>
+</section>
 
-    <!-- 3. TOTAL PENJUALAN -->
-    <div class="col-6 col-xl-3">
-        <div class="card border-0 shadow-sm h-100 card-dashboard border-start border-warning border-4">
-            <div class="card-body d-flex flex-column justify-content-between p-3">
-                <div>
-                    <div class="d-flex align-items-center justify-content-between mb-3">
+<section class="mb-3" aria-labelledby="salesSummaryHeading">
+    <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+        <h5 id="salesSummaryHeading" class="fw-bold mb-0"><i class="bi bi-cart-check text-warning me-2"></i>Data Penjualan</h5>
+        <span class="small text-muted">Nilai penjualan dan profit setelah retur</span>
+    </div>
+    <div class="row g-3" aria-label="Ringkasan penjualan">
+        <div class="col-12 col-md-6">
+            <div class="card border-0 shadow-sm h-100 card-dashboard border-start border-warning border-4">
+                <div class="card-body p-3">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
                         <div>
                             <span class="text-muted small text-uppercase fw-bold tracking-wider">Total Penjualan</span>
-                            <h4 class="fw-extrabold text-dark mb-0 mt-1">Rp {{ number_format($totalPenjualan ?? 0, 0, ',', '.') }}</h4>
+                            <h4 class="fw-extrabold text-dark mb-2 mt-1">Rp {{ number_format($totalPenjualan ?? 0, 0, ',', '.') }}</h4>
                         </div>
                         <div class="bg-warning bg-opacity-10 text-warning p-3 rounded-4 shadow-xs">
                             <i class="bi bi-cart-check fs-4"></i>
                         </div>
                     </div>
+                    <div class="small text-muted d-flex justify-content-between border-top pt-2">
+                        <span>Penjualan sebelum retur</span><strong class="text-dark">Rp {{ number_format($totalPenjualanKotor ?? 0, 0, ',', '.') }}</strong>
+                    </div>
+                    <div class="small text-muted d-flex justify-content-between pt-1">
+                        <span>Retur · {{ number_format($jumlahUnitRetur ?? 0, 0, ',', '.') }} unit</span><strong class="text-danger">− Rp {{ number_format($totalRetur ?? 0, 0, ',', '.') }}</strong>
+                    </div>
+                    <div class="small text-muted d-flex justify-content-between pt-1">
+                        <span>Jumlah invoice</span><strong class="text-dark">{{ number_format($jumlahInvoicePenjualan ?? 0, 0, ',', '.') }} invoice</strong>
+                    </div>
+                    <div class="small text-muted d-flex justify-content-between pt-1">
+                        <span>Unit terjual sebelum retur</span><strong class="text-dark">{{ number_format($jumlahUnitTerjual ?? 0, 0, ',', '.') }} unit</strong>
+                    </div>
+                    <div class="small text-muted d-flex justify-content-between pt-1">
+                        <span>Unit terjual bersih</span><strong class="text-dark">{{ number_format($jumlahUnitPenjualanBersih ?? 0, 0, ',', '.') }} unit</strong>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
-
-    <!-- 4. TOTAL PROFIT -->
-    <div class="col-6 col-xl-3">
-        <div class="card border-0 shadow-sm h-100 card-dashboard border-start border-info border-4">
-            <div class="card-body d-flex flex-column justify-content-between p-3">
-                <div>
-                    <div class="d-flex align-items-center justify-content-between mb-3">
+        <div class="col-12 col-md-6">
+            <div class="card border-0 shadow-sm h-100 card-dashboard border-start border-info border-4">
+                <div class="card-body p-3">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
                         <div>
                             <span class="text-muted small text-uppercase fw-bold tracking-wider">Total Profit Bersih</span>
-                            <h4 class="fw-extrabold text-primary mb-0 mt-1">Rp {{ number_format($totalProfit ?? 0, 0, ',', '.') }}</h4>
+                            <h4 class="fw-extrabold text-primary mb-2 mt-1">Rp {{ number_format($totalProfit ?? 0, 0, ',', '.') }}</h4>
                         </div>
                         <div class="bg-info bg-opacity-10 text-info p-3 rounded-4 shadow-xs">
                             <i class="bi bi-graph-up-arrow fs-4"></i>
                         </div>
                     </div>
+                    <div class="small text-muted d-flex justify-content-between border-top pt-2">
+                        <span>Profit sebelum retur</span><strong class="text-dark">Rp {{ number_format($totalProfitSebelumRetur ?? 0, 0, ',', '.') }}</strong>
+                    </div>
+                    <div class="small text-muted d-flex justify-content-between pt-1">
+                        <span>Nilai retur</span><strong class="text-danger">− Rp {{ number_format($totalNilaiReturProfit ?? 0, 0, ',', '.') }}</strong>
+                    </div>
+                    <div class="small text-muted d-flex justify-content-between pt-1">
+                        <span>Modal barang terjual</span><strong class="text-dark">Rp {{ number_format($totalModalTerjual ?? 0, 0, ',', '.') }}</strong>
+                    </div>
+                    <div class="small text-muted d-flex justify-content-between pt-1">
+                        <span>Modal barang retur</span><strong class="text-success">+ Rp {{ number_format($totalModalRetur ?? 0, 0, ',', '.') }}</strong>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
-
-</div>
+</section>
 
 <div class="row g-3 mt-1 mb-3">
     <div class="col-xl-8">

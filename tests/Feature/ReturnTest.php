@@ -187,6 +187,163 @@ class ReturnTest extends TestCase
             ->assertSee('data-imei="222222222222222"', false);
     }
 
+    public function test_admin_can_cancel_a_return_and_restore_only_its_purchase_item(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $invoice = $this->createInvoice(true);
+        $firstPurchase = Pembelian::create([
+            'kode_otomatis' => 'TRX-CANCEL-RETUR-001',
+            'nama_barang' => 'Telepon Uji',
+            'nama_toko' => 'Toko Uji',
+            'via' => 'Tokopedia',
+            'tanggal_beli' => '2026-08-30',
+            'total_modal' => 500000,
+            'status' => 'Selesai',
+            'detail_imei' => '111111111111111',
+        ]);
+        $secondPurchase = Pembelian::create([
+            'kode_otomatis' => 'TRX-CANCEL-RETUR-002',
+            'nama_barang' => 'Telepon Uji',
+            'nama_toko' => 'Toko Uji',
+            'via' => 'Tokopedia',
+            'tanggal_beli' => '2026-08-30',
+            'total_modal' => 500000,
+            'status' => 'Selesai',
+            'detail_imei' => '222222222222222',
+        ]);
+
+        $items = array_values($invoice->items);
+        $items[0]['pembelian_ids'] = [$firstPurchase->id, $secondPurchase->id];
+        $snapshots = $invoice->pembelian_data;
+        $snapshots[0]['pembelian_id'] = $firstPurchase->id;
+        $snapshots[1]['pembelian_id'] = $secondPurchase->id;
+        $invoice->update(['items' => $items, 'pembelian_data' => $snapshots]);
+
+        foreach (['111111111111111', '222222222222222'] as $imei) {
+            $this->actingAs($admin)->post(route('penjualan.retur.store'), [
+                'invoice_id' => $invoice->id,
+                'item_index' => 0,
+                'kuantitas' => 1,
+                'alasan' => 'Cacat atau rusak',
+                'kondisi' => 'Rusak',
+                'detail_imei' => $imei,
+                'tanggal_retur' => '2026-09-30',
+            ])->assertRedirect(route('penjualan.retur.index'));
+        }
+
+        $firstReturn = ReturBarang::where('detail_imei', '111111111111111')->firstOrFail();
+        $secondReturn = ReturBarang::where('detail_imei', '222222222222222')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get(route('penjualan.retur.index'))
+            ->assertOk()
+            ->assertSee(route('penjualan.retur.cancel', $firstReturn->id));
+
+        $this->actingAs($admin)
+            ->delete(route('penjualan.retur.cancel', $firstReturn->id))
+            ->assertRedirect(route('penjualan.retur.index'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('retur_barangs', ['id' => $firstReturn->id]);
+        $this->assertSame('Selesai', $firstPurchase->fresh()->status);
+        $this->assertSame('Retur', $secondPurchase->fresh()->status);
+
+        $this->actingAs($admin)
+            ->delete(route('penjualan.retur.cancel', $secondReturn->id))
+            ->assertRedirect(route('penjualan.retur.index'));
+
+        $this->assertSame('Selesai', $secondPurchase->fresh()->status);
+        $this->assertDatabaseCount('retur_barangs', 0);
+        $this->actingAs($admin)
+            ->get(route('penjualan.retur.index'))
+            ->assertViewHas('invoiceOptions', function (array $options): bool {
+                return $options[0]['items'][0]['remaining'] === 2;
+            });
+    }
+
+    public function test_non_admin_cannot_cancel_a_return(): void
+    {
+        $user = User::factory()->create([
+            'role' => 'user',
+            'permissions' => ['histori_penjualan'],
+        ]);
+        $invoice = $this->createInvoice(true);
+        $return = ReturBarang::create([
+            'invoice_id' => $invoice->id,
+            'item_index' => 0,
+            'nama_barang' => 'Telepon Uji',
+            'kuantitas' => 1,
+            'harga_satuan' => 1500000,
+            'nilai_retur' => 1500000,
+            'nilai_modal' => 500000,
+            'alasan' => 'Cacat atau rusak',
+            'kondisi' => 'Rusak',
+            'detail_imei' => '111111111111111',
+            'tanggal_retur' => '2026-09-30',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('penjualan.retur.index'))
+            ->assertOk()
+            ->assertDontSee(route('penjualan.retur.cancel', $return->id));
+
+        $this->actingAs($user)
+            ->delete(route('penjualan.retur.cancel', $return->id))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('retur_barangs', ['id' => $return->id]);
+    }
+
+    public function test_cancelling_non_serial_returns_keeps_other_returned_quantity(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $invoice = $this->createInvoice(true);
+        $firstPurchase = Pembelian::create([
+            'kode_otomatis' => 'TRX-CANCEL-NOSERIAL-001',
+            'nama_barang' => 'Telepon Uji',
+            'nama_toko' => 'Toko Uji',
+            'via' => 'Tokopedia',
+            'tanggal_beli' => '2026-08-30',
+            'total_modal' => 500000,
+            'status' => 'Selesai',
+        ]);
+        $secondPurchase = Pembelian::create([
+            'kode_otomatis' => 'TRX-CANCEL-NOSERIAL-002',
+            'nama_barang' => 'Telepon Uji',
+            'nama_toko' => 'Toko Uji',
+            'via' => 'Tokopedia',
+            'tanggal_beli' => '2026-08-30',
+            'total_modal' => 500000,
+            'status' => 'Selesai',
+        ]);
+        $items = array_values($invoice->items);
+        unset($items[0]['deskripsi_imei']);
+        $items[0]['pembelian_ids'] = [$firstPurchase->id, $secondPurchase->id];
+        $invoice->update(['items' => $items]);
+
+        foreach ([1, 2] as $returnNumber) {
+            $this->actingAs($admin)->post(route('penjualan.retur.store'), [
+                'invoice_id' => $invoice->id,
+                'item_index' => 0,
+                'kuantitas' => 1,
+                'alasan' => 'Cacat atau rusak',
+                'kondisi' => 'Rusak',
+                'tanggal_retur' => '2026-09-30',
+                'catatan' => 'Retur ' . $returnNumber,
+            ])->assertRedirect(route('penjualan.retur.index'));
+        }
+
+        $firstReturn = ReturBarang::orderBy('id')->firstOrFail();
+        $secondReturn = ReturBarang::orderByDesc('id')->firstOrFail();
+        $this->actingAs($admin)->delete(route('penjualan.retur.cancel', $firstReturn->id));
+
+        $this->assertSame(1, Pembelian::where('status', 'Retur')->count());
+
+        $this->actingAs($admin)->delete(route('penjualan.retur.cancel', $secondReturn->id));
+
+        $this->assertSame(0, Pembelian::where('status', 'Retur')->count());
+    }
+
     public function test_unlocked_invoice_cannot_receive_a_return(): void
     {
         $user = User::factory()->create(['role' => 'admin']);
@@ -275,6 +432,41 @@ class ReturnTest extends TestCase
     {
         $user = User::factory()->create(['role' => 'admin']);
         $invoice = $this->createInvoice(true);
+        $purchaseStatusCounts = [
+            'Belum Ready' => 4,
+            'Sudah Ready' => 2,
+            'On Hand' => 2,
+            'Bermasalah' => 2,
+            'Jual' => 3,
+            'Selesai' => 6,
+        ];
+        $purchaseIndex = 0;
+        foreach ($purchaseStatusCounts as $status => $quantity) {
+            for ($unit = 0; $unit < $quantity; $unit++) {
+                Pembelian::create([
+                    'kode_otomatis' => 'TRX-DASHBOARD-' . $purchaseIndex,
+                    'nama_barang' => 'Barang Dashboard ' . $status,
+                    'nama_toko' => 'Toko Uji',
+                    'via' => 'Tokopedia',
+                    'tanggal_beli' => '2026-12-05',
+                    'total_modal' => 1000,
+                    'status' => $status,
+                ]);
+                $purchaseIndex++;
+            }
+        }
+        for ($unit = 0; $unit < 4; $unit++) {
+            Pembelian::create([
+                'kode_otomatis' => 'TRX-DASHBOARD-OLD-' . $unit,
+                'nama_barang' => 'Barang Dashboard Lama ' . $unit,
+                'nama_toko' => 'Toko Uji',
+                'via' => 'Tokopedia',
+                'tanggal_beli' => '2026-11-30',
+                'total_modal' => 1000,
+                'status' => 'On Hand',
+            ]);
+        }
+
         ReturBarang::create([
             'invoice_id' => $invoice->id,
             'item_index' => 0,
@@ -293,8 +485,49 @@ class ReturnTest extends TestCase
         $this->actingAs($user)
             ->get('/rekap?start_date_penjualan=2026-09-01&end_date_penjualan=2026-09-30&start_date_profit=2026-09-01&end_date_profit=2026-09-30')
             ->assertOk()
+            ->assertViewHas('totalQtyPembelian', 19)
+            ->assertViewHas('qtyHistoriPembelian', function ($qtyByStatus): bool {
+                return $qtyByStatus->all() === [
+                    'Belum Ready' => 4,
+                    'Sudah Ready' => 2,
+                    'On Hand' => 2,
+                    'Bermasalah' => 2,
+                    'Jual' => 3,
+                    'Selesai' => 6,
+                    'Retur' => 0,
+                ];
+            })
+            ->assertViewHas('totalNominalPembelian', 19000.0)
+            ->assertViewHas('jumlahUnitPembelian', 19)
+            ->assertViewHas('jumlahUnitTerjualPembelian', 6)
+            ->assertViewHas('jumlahUnitProsesPembelian', 13)
+            ->assertViewHas('jumlahUnitReturPembelian', 0)
+            ->assertViewHas('rataRataModalPembelian', 1000.0)
+            ->assertViewHas('rataRataModalPerBarang', function ($averages): bool {
+                $soldProduct = $averages->firstWhere('nama_barang', 'Barang Dashboard Selesai');
+
+                return $averages->sum('jumlah_unit') === 19
+                    && $soldProduct !== null
+                    && $soldProduct->jumlah_unit === 6
+                    && $soldProduct->total_modal === 6000.0
+                    && $soldProduct->rata_rata_modal === 1000.0;
+            })
             ->assertViewHas('totalPenjualan', 0.0)
-            ->assertViewHas('totalProfit', 0.0);
+            ->assertViewHas('totalPenjualanKotor', 3000000.0)
+            ->assertViewHas('totalRetur', 3000000.0)
+            ->assertViewHas('jumlahInvoicePenjualan', 1)
+            ->assertViewHas('jumlahUnitTerjual', 2)
+            ->assertViewHas('jumlahUnitRetur', 2)
+            ->assertViewHas('jumlahUnitPenjualanBersih', 0)
+            ->assertViewHas('totalModalTerjual', 1000000.0)
+            ->assertViewHas('totalProfitSebelumRetur', 2000000.0)
+            ->assertViewHas('totalNilaiReturProfit', 3000000.0)
+            ->assertViewHas('totalModalRetur', 1000000.0)
+            ->assertViewHas('totalProfit', 0.0)
+            ->assertSee('Data Pembelian')
+            ->assertSee('Data Penjualan')
+            ->assertSee('Rata-rata Modal per Unit per Barang')
+            ->assertSee('Modal barang retur');
 
         $this->actingAs($user)
             ->get('/keuangan?tanggal=2026-09-01')

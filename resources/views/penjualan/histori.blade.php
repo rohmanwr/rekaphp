@@ -603,6 +603,15 @@
                                 <a href="{{ route('penjualan.retur.index', ['invoice_id' => $invoice->id]) }}" class="btn btn-sm btn-outline-warning" title="Catat atau lihat retur barang">
                                     <i class="bi bi-arrow-return-left"></i>
                                 </a>
+                                @if(strtolower(auth()->user()->role ?? '') === 'admin')
+                                <form action="{{ route('invoice.unlock', $invoice->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Buka kunci invoice ini? Barang dan status penjualan dapat diubah kembali.');">
+                                    @csrf
+                                    @method('PATCH')
+                                    <button type="submit" class="btn btn-sm btn-outline-primary" title="Buka Kunci Invoice" aria-label="Buka kunci invoice">
+                                        <i class="bi bi-unlock"></i>
+                                    </button>
+                                </form>
+                                @endif
                                 <span class="badge bg-secondary align-content-center" title="Invoice terkunci">
                                     <i class="bi bi-lock-fill"></i> Terkunci
                                 </span>

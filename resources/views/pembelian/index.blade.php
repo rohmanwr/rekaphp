@@ -1427,8 +1427,7 @@ $sortableHeaders = [
                         let checkbox = node.querySelector('.ringkasan-checkbox');
                         let labelEl = node.querySelector('label');
                         if (checkbox && labelEl) {
-                            let mark = checkbox.checked ? "[✔]" : "[ ]";
-                            lines.push(`${mark} ${labelEl.getAttribute('data-raw-text')}`);
+                            lines.push(labelEl.getAttribute('data-raw-text'));
                         }
                     }
                 });

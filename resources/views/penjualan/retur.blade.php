@@ -229,6 +229,9 @@
                         <th>Catatan</th>
                         <th class="text-end">Nilai Retur / Modal</th>
                         <th>Pencatat</th>
+                        @if(strtolower(auth()->user()->role ?? '') === 'admin')
+                        <th class="text-center">Aksi</th>
+                        @endif
                     </tr>
                 </thead>
                 <tbody>
@@ -257,6 +260,17 @@
                             <small class="text-danger d-block">Profit dikurangi: Rp {{ number_format($return->nilai_retur - $return->nilai_modal, 0, ',', '.') }}</small>
                         </td>
                         <td class="small">{{ $return->user?->name ?? 'Pengguna dihapus' }}</td>
+                        @if(strtolower(auth()->user()->role ?? '') === 'admin')
+                        <td class="text-center">
+                            <form action="{{ route('penjualan.retur.cancel', $return->id) }}" method="POST" onsubmit="return confirm('Batalkan retur ini? Nilai retur akan dihapus dari rekap dan status barang terkait dikembalikan.');">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                    <i class="bi bi-x-circle me-1"></i>Batalkan
+                                </button>
+                            </form>
+                        </td>
+                        @endif
                     </tr>
                     @endforeach
                 </tbody>
@@ -299,6 +313,15 @@
                 </div>
                 @endif
                 <div class="small text-muted border-top pt-2">Dicatat oleh {{ $return->user?->name ?? 'Pengguna dihapus' }}</div>
+                @if(strtolower(auth()->user()->role ?? '') === 'admin')
+                <form action="{{ route('penjualan.retur.cancel', $return->id) }}" method="POST" class="mt-2" onsubmit="return confirm('Batalkan retur ini? Nilai retur akan dihapus dari rekap dan status barang terkait dikembalikan.');">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-sm btn-outline-danger w-100">
+                        <i class="bi bi-x-circle me-1"></i>Batalkan retur
+                    </button>
+                </form>
+                @endif
             </article>
             @endforeach
         </div>

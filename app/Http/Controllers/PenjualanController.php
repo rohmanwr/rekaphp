@@ -398,6 +398,87 @@ class PenjualanController extends Controller
         return redirect()->route('penjualan.retur.index')->with('success', 'Semua barang retur berhasil dicatat. Invoice asli tetap terkunci.');
     }
 
+    public function cancelRetur($id)
+    {
+        abort_unless(strtolower(Auth::user()->role ?? '') === 'admin', 403);
+
+        DB::transaction(function () use ($id) {
+            $return = ReturBarang::findOrFail($id);
+            $invoice = Invoice::whereKey($return->invoice_id)->lockForUpdate()->firstOrFail();
+            $return = ReturBarang::whereKey($id)->lockForUpdate()->firstOrFail();
+            $items = is_array($invoice->items) ? array_values($invoice->items) : [];
+            $item = $items[$return->item_index] ?? [];
+            $item = is_array($item) ? $item : [];
+            $purchaseIds = $this->getInvoiceItemPurchaseIds($invoice, $item, $return->nama_barang);
+
+            if ($purchaseIds) {
+                $purchaseItems = Pembelian::whereIn('id', $purchaseIds)->get(['id', 'status', 'detail_imei']);
+                $activeReturns = ReturBarang::where('invoice_id', $invoice->id)
+                    ->where('item_index', $return->item_index)
+                    ->where('id', '!=', $return->id)
+                    ->get(['kuantitas', 'detail_imei']);
+
+                $activeImeis = [];
+                $anonymousQuantity = 0;
+                foreach ($activeReturns as $activeReturn) {
+                    $imeis = $this->parseImeis($activeReturn->detail_imei ?? '');
+                    if ($imeis) {
+                        $activeImeis = array_merge($activeImeis, array_map('strtolower', $imeis));
+                    } else {
+                        $anonymousQuantity += (int) $activeReturn->kuantitas;
+                    }
+                }
+
+                $retainedPurchaseIds = [];
+                $snapshots = is_array($invoice->pembelian_data) ? $invoice->pembelian_data : [];
+                foreach ($snapshots as $snapshot) {
+                    if (!is_array($snapshot)) {
+                        continue;
+                    }
+
+                    $purchaseId = (int) ($snapshot['pembelian_id'] ?? 0);
+                    if (!in_array($purchaseId, $purchaseIds, true)) {
+                        continue;
+                    }
+
+                    $snapshotImeis = array_map('strtolower', $this->getInvoiceItemImeis($snapshot));
+                    if (array_intersect($activeImeis, $snapshotImeis)) {
+                        $retainedPurchaseIds[] = $purchaseId;
+                    }
+                }
+
+                if (!$retainedPurchaseIds && $activeImeis) {
+                    foreach ($purchaseItems as $purchaseItem) {
+                        $purchaseImeis = array_map('strtolower', $this->parseImeis($purchaseItem->detail_imei ?? ''));
+                        if (array_intersect($activeImeis, $purchaseImeis)) {
+                            $retainedPurchaseIds[] = (int) $purchaseItem->id;
+                        }
+                    }
+                }
+
+                $currentlyReturnedIds = $purchaseItems
+                    ->where('status', 'Retur')
+                    ->pluck('id')
+                    ->map(fn($purchaseId) => (int) $purchaseId)
+                    ->reject(fn($purchaseId) => in_array($purchaseId, $retainedPurchaseIds, true))
+                    ->take($anonymousQuantity);
+                $retainedPurchaseIds = array_merge(
+                    $retainedPurchaseIds,
+                    $currentlyReturnedIds->all()
+                );
+
+                Pembelian::whereIn('id', $purchaseIds)
+                    ->where('status', 'Retur')
+                    ->whereNotIn('id', $retainedPurchaseIds)
+                    ->update(['status' => 'Selesai']);
+            }
+
+            $return->delete();
+        });
+
+        return redirect()->route('penjualan.retur.index')->with('success', 'Retur berhasil dibatalkan dan status barang terkait telah diperbarui.');
+    }
+
     private function getInvoiceItemDetails(array $item): array
     {
         $quantity = max(1, (int) ($item['kuantitas'] ?? count($this->getInvoiceItemImeis($item)) ?: 1));
@@ -418,22 +499,8 @@ class PenjualanController extends Controller
 
     private function markPurchaseItemsReturned(Invoice $invoice, array $item, array $returnedImeis, int $quantity): void
     {
-        $purchaseIds = array_values(array_unique(array_map('intval', $item['pembelian_ids'] ?? [])));
+        $purchaseIds = $this->getInvoiceItemPurchaseIds($invoice, $item);
         $snapshots = is_array($invoice->pembelian_data) ? $invoice->pembelian_data : [];
-        $itemName = strtolower($item['nama_barang'] ?? $item['deskripsi'] ?? '');
-
-        if (!$purchaseIds) {
-            foreach ($snapshots as $snapshot) {
-                if (
-                    is_array($snapshot)
-                    && strtolower((string) ($snapshot['nama_barang'] ?? '')) === $itemName
-                    && !empty($snapshot['pembelian_id'])
-                ) {
-                    $purchaseIds[] = (int) $snapshot['pembelian_id'];
-                }
-            }
-            $purchaseIds = array_values(array_unique($purchaseIds));
-        }
 
         if (!$purchaseIds) {
             return;
@@ -473,6 +540,27 @@ class PenjualanController extends Controller
         if ($purchaseIdsToUpdate) {
             Pembelian::whereIn('id', array_unique($purchaseIdsToUpdate))->update(['status' => 'Retur']);
         }
+    }
+
+    private function getInvoiceItemPurchaseIds(Invoice $invoice, array $item, ?string $fallbackName = null): array
+    {
+        $purchaseIds = array_values(array_unique(array_map('intval', $item['pembelian_ids'] ?? [])));
+        if ($purchaseIds) {
+            return $purchaseIds;
+        }
+
+        $itemName = strtolower((string) ($item['nama_barang'] ?? $item['deskripsi'] ?? $fallbackName ?? ''));
+        foreach (is_array($invoice->pembelian_data) ? $invoice->pembelian_data : [] as $snapshot) {
+            if (
+                is_array($snapshot)
+                && strtolower((string) ($snapshot['nama_barang'] ?? '')) === $itemName
+                && !empty($snapshot['pembelian_id'])
+            ) {
+                $purchaseIds[] = (int) $snapshot['pembelian_id'];
+            }
+        }
+
+        return array_values(array_unique($purchaseIds));
     }
 
     private function getInvoiceItemImeis(array $item): array
@@ -669,6 +757,21 @@ class PenjualanController extends Controller
         $invoice->update(['is_locked' => true]);
 
         return redirect()->back()->with('success', 'Invoice berhasil dikunci dan tidak dapat diubah lagi.');
+    }
+
+    public function unlockInvoice($id)
+    {
+        abort_unless(strtolower(Auth::user()->role ?? '') === 'admin', 403);
+
+        $invoice = Invoice::findOrFail($id);
+
+        if (!$invoice->is_locked) {
+            return redirect()->back()->with('error', 'Invoice ini tidak sedang terkunci.');
+        }
+
+        $invoice->update(['is_locked' => false]);
+
+        return redirect()->back()->with('success', 'Invoice berhasil dibuka dan dapat diubah kembali.');
     }
 
     public function updatePaymentStatus(Request $request, $id)

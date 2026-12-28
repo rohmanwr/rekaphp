@@ -35,21 +35,77 @@ class RekapController extends Controller
         [$startDatePenjualan, $endDatePenjualan] = $dateRange('penjualan');
         [$startDateProfit, $endDateProfit] = $dateRange('profit');
 
-        $totalQtyPembelian = Pembelian::whereIn('status', ['On Hand', 'Selesai'])
-            ->whereBetween('tanggal_beli', [$startDatePembelian, $endDatePembelian])
-            ->count();
+        $statusPembelian = ['Belum Ready', 'Sudah Ready', 'On Hand', 'Bermasalah', 'Jual', 'Selesai', 'Retur'];
+        $qtyPembelianPerStatus = Pembelian::whereBetween('tanggal_beli', [$startDatePembelian, $endDatePembelian])
+            ->selectRaw('status, COUNT(*) as jumlah')
+            ->groupBy('status')
+            ->pluck('jumlah', 'status');
+        $totalQtyPembelian = (int) $qtyPembelianPerStatus->sum();
+        $qtyHistoriPembelian = collect($statusPembelian)->mapWithKeys(
+            fn($status) => [$status => (int) $qtyPembelianPerStatus->get($status, 0)]
+        );
+        $qtyStatusLainnya = max(0, $totalQtyPembelian - $qtyHistoriPembelian->sum());
+        if ($qtyStatusLainnya > 0) {
+            $qtyHistoriPembelian->put('Lainnya', $qtyStatusLainnya);
+        }
 
-        $totalNominalPembelian = Pembelian::whereBetween('tanggal_beli', [$startDateNominal, $endDateNominal])
-            ->sum('total_modal');
+        $ringkasanPembelianPerStatus = Pembelian::whereBetween('tanggal_beli', [$startDateNominal, $endDateNominal])
+            ->selectRaw('status, COUNT(*) as jumlah_unit, COALESCE(SUM(total_modal), 0) as total_modal')
+            ->groupBy('status')
+            ->get();
+        $jumlahUnitPembelian = (int) $ringkasanPembelianPerStatus->sum('jumlah_unit');
+        $totalNominalPembelian = (float) $ringkasanPembelianPerStatus->sum('total_modal');
+        $unitTerjualPembelian = $ringkasanPembelianPerStatus->firstWhere('status', 'Selesai');
+        $unitReturPembelian = $ringkasanPembelianPerStatus->firstWhere('status', 'Retur');
+        $jumlahUnitTerjualPembelian = (int) ($unitTerjualPembelian->jumlah_unit ?? 0);
+        $jumlahUnitReturPembelian = (int) ($unitReturPembelian->jumlah_unit ?? 0);
+        $jumlahUnitProsesPembelian = max(0, $jumlahUnitPembelian - $jumlahUnitTerjualPembelian - $jumlahUnitReturPembelian);
+        $rataRataModalPembelian = $jumlahUnitPembelian > 0
+            ? $totalNominalPembelian / $jumlahUnitPembelian
+            : 0;
+        $rataRataModalPerBarang = Pembelian::whereBetween('tanggal_beli', [$startDateNominal, $endDateNominal])
+            ->selectRaw('nama_barang, COUNT(*) as jumlah_unit, COALESCE(SUM(total_modal), 0) as total_modal')
+            ->groupBy('nama_barang')
+            ->orderBy('nama_barang')
+            ->get()
+            ->map(function ($barang) {
+                $barang->jumlah_unit = (int) $barang->jumlah_unit;
+                $barang->total_modal = (float) $barang->total_modal;
+                $barang->rata_rata_modal = $barang->jumlah_unit > 0
+                    ? $barang->total_modal / $barang->jumlah_unit
+                    : 0;
+
+                return $barang;
+            });
 
         $invoicesPenjualan = Invoice::withSum('returns as retur_total_nilai', 'nilai_retur')
+            ->withSum('returns as retur_total_quantity', 'kuantitas')
             ->whereBetween('tanggal', [$startDatePenjualan, $endDatePenjualan])
             ->get();
+        $jumlahInvoicePenjualan = $invoicesPenjualan->count();
+        $totalPenjualanKotor = (float) $invoicesPenjualan->sum('total');
         $totalPenjualan = $invoicesPenjualan->sum(fn($invoice) => max(
             0,
             (float) $invoice->total - (float) ($invoice->retur_total_nilai ?? 0)
         ));
         $totalRetur = $invoicesPenjualan->sum('retur_total_nilai');
+        $ringkasanUnitPenjualan = $invoicesPenjualan->map(function ($invoice) {
+            $snapshots = collect($invoice->pembelian_data ?? [])
+                ->filter(fn($item) => is_array($item));
+            $jumlahTerjual = $snapshots->isNotEmpty()
+                ? $snapshots->count()
+                : collect($invoice->items ?? [])->sum(fn($item) => (int) ($item['kuantitas'] ?? 0));
+            $jumlahRetur = (int) ($invoice->retur_total_quantity ?? 0);
+
+            return [
+                'terjual' => $jumlahTerjual,
+                'retur' => $jumlahRetur,
+                'bersih' => max(0, $jumlahTerjual - $jumlahRetur),
+            ];
+        });
+        $jumlahUnitTerjual = $ringkasanUnitPenjualan->sum('terjual');
+        $jumlahUnitRetur = $ringkasanUnitPenjualan->sum('retur');
+        $jumlahUnitPenjualanBersih = $ringkasanUnitPenjualan->sum('bersih');
         $totalTagihanBelumLunas = $invoicesPenjualan
             ->where('status_payment', 'belum')
             ->sum(fn($invoice) => max(0, (float) $invoice->total - (float) ($invoice->retur_total_nilai ?? 0)));
@@ -59,15 +115,19 @@ class RekapController extends Controller
             ->withSum('returns as retur_total_modal', 'nilai_modal')
             ->whereBetween('tanggal', [$startDateProfit, $endDateProfit])
             ->get();
-        $totalProfit = $invoicesProfit->sum(function ($invoice) {
-            $profitSebelumRetur = collect($invoice->pembelian_data ?? [])->sum(
-                fn($item) =>
-                (float) ($item['harga_jual'] ?? 0) - (float) ($item['total_modal'] ?? 0)
-            );
-            $profitRetur = (float) ($invoice->retur_total_nilai ?? 0) - (float) ($invoice->retur_total_modal ?? 0);
-
-            return $profitSebelumRetur - $profitRetur;
-        });
+        $totalModalTerjual = $invoicesProfit->sum(
+            fn($invoice) => collect($invoice->pembelian_data ?? [])->sum(
+                fn($item) => (float) ($item['total_modal'] ?? 0)
+            )
+        );
+        $totalProfitSebelumRetur = $invoicesProfit->sum(
+            fn($invoice) => collect($invoice->pembelian_data ?? [])->sum(
+                fn($item) => (float) ($item['harga_jual'] ?? 0) - (float) ($item['total_modal'] ?? 0)
+            )
+        );
+        $totalNilaiReturProfit = (float) $invoicesProfit->sum('retur_total_nilai');
+        $totalModalRetur = (float) $invoicesProfit->sum('retur_total_modal');
+        $totalProfit = $totalProfitSebelumRetur - $totalNilaiReturProfit + $totalModalRetur;
 
         $recentInvoices = Invoice::withSum('returns as retur_total_nilai', 'nilai_retur')
             ->whereBetween('tanggal', [$startDatePenjualan, $endDatePenjualan])
@@ -121,9 +181,25 @@ class RekapController extends Controller
 
         return view('rekap.index', compact(
             'totalQtyPembelian',
+            'qtyHistoriPembelian',
             'totalNominalPembelian',
+            'jumlahUnitPembelian',
+            'jumlahUnitTerjualPembelian',
+            'jumlahUnitProsesPembelian',
+            'jumlahUnitReturPembelian',
+            'rataRataModalPembelian',
+            'rataRataModalPerBarang',
             'totalPenjualan',
+            'totalPenjualanKotor',
+            'jumlahInvoicePenjualan',
+            'jumlahUnitTerjual',
+            'jumlahUnitRetur',
+            'jumlahUnitPenjualanBersih',
             'totalProfit',
+            'totalModalTerjual',
+            'totalProfitSebelumRetur',
+            'totalNilaiReturProfit',
+            'totalModalRetur',
             'totalRetur',
             'totalTagihanBelumLunas',
             'jumlahTagihanBelumLunas',
