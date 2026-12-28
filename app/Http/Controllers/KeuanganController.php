@@ -28,21 +28,22 @@ class KeuanganController extends Controller
         $targetUserId = $this->selectedOwnerId($request);
 
         if (
-            strtolower(Auth::user()->role ?? '') === 'admin'
+            $this->currentUserIsAdmin()
             && $request->has('tanggal')
             && !$request->exists('user_id')
-            && !$this->whereOwner(Keuangan::where('tanggal_input', $tanggal), $targetUserId)->exists()
-            && Keuangan::where('tanggal_input', $tanggal)->whereNull('user_id')->exists()
+            && !$this->whereOwner(Keuangan::query()->where('tanggal_input', $tanggal), $targetUserId)->exists()
+            && Keuangan::query()->where('tanggal_input', $tanggal)->whereNull('user_id')->exists()
         ) {
             $targetUserId = null;
         }
 
         // Muat nilai tersimpan hanya saat tanggal dipilih secara eksplisit.
         $keuangan = $request->has('tanggal')
-            ? $this->whereOwner(Keuangan::where('tanggal_input', $tanggal), $targetUserId)->first()
+            ? $this->whereOwner(Keuangan::query()->where('tanggal_input', $tanggal), $targetUserId)->first()
             : null;
 
-        $riwayatKeuangan = Keuangan::with('user:id,name')
+        /** @var \Illuminate\Database\Eloquent\Collection<int, Keuangan> $riwayatKeuangan */
+        $riwayatKeuangan = Keuangan::query()->with('user:id,name')
             ->orderBy('tanggal_input', 'desc')
             ->get();
 
@@ -61,7 +62,7 @@ class KeuanganController extends Controller
         foreach ($riwayatKeuangan->groupBy('user_id') as $userRows) {
             $previousTotalBersihAset = null;
             foreach ($userRows->sortBy('tanggal_input') as $row) {
-                $currentTotalBersihAset = (float) $row->total_bersih_aset;
+                $currentTotalBersihAset = (float) $row->getAttribute('total_bersih_aset');
                 $row->setAttribute(
                     'total_profit_nominal',
                     $previousTotalBersihAset === null ? null : $currentTotalBersihAset - $previousTotalBersihAset
@@ -74,7 +75,7 @@ class KeuanganController extends Controller
         // Ambil aset handphone yang belum selesai dijual.
         // =========================================================================
         $asetHpItems = $this->whereOwner(
-            Pembelian::whereIn('status', self::STATUS_ASET_HP),
+            Pembelian::query()->whereIn('status', self::STATUS_ASET_HP),
             $targetUserId
         )->get();
         $totalUnitAsetHp = $asetHpItems->count();
@@ -82,7 +83,7 @@ class KeuanganController extends Controller
 
         if ($keuangan) {
             $totalModalAsetHp = $this->savedAssetTotal($keuangan);
-            $totalUnitAsetHp = $keuangan->total_unit_aset_hp;
+            $totalUnitAsetHp = $keuangan->getAttribute('total_unit_aset_hp');
         }
 
         // Daftar Bank Dropdown
@@ -122,12 +123,12 @@ class KeuanganController extends Controller
             'hutang_nominal' => 'nullable|array',
         ]);
 
-        $tanggal = $request->tanggal_input;
+        $tanggal = $request->input('tanggal_input');
         if (
-            strtolower(Auth::user()->role ?? '') === 'admin'
+            $this->currentUserIsAdmin()
             && !$request->exists('user_id')
-            && !$this->whereOwner(Keuangan::where('tanggal_input', $tanggal), $targetUserId)->exists()
-            && Keuangan::where('tanggal_input', $tanggal)->whereNull('user_id')->exists()
+            && !$this->whereOwner(Keuangan::query()->where('tanggal_input', $tanggal), $targetUserId)->exists()
+            && Keuangan::query()->where('tanggal_input', $tanggal)->whereNull('user_id')->exists()
         ) {
             $targetUserId = null;
         }
@@ -135,9 +136,9 @@ class KeuanganController extends Controller
         $tempatAset = [];
         $totalTempatAset = 0;
         if ($request->has('bank_nama')) {
-            foreach ($request->bank_nama as $index => $namaBank) {
+            foreach ($request->input('bank_nama') as $index => $namaBank) {
                 if (!empty($namaBank)) {
-                    $nominal = str_replace('.', '', $request->bank_nominal[$index] ?? 0);
+                    $nominal = str_replace('.', '', $request->input('bank_nominal')[$index] ?? 0);
                     $tempatAset[$namaBank] = (float) $nominal;
                     $totalTempatAset += (float) $nominal;
                 }
@@ -147,9 +148,9 @@ class KeuanganController extends Controller
         $hutang = [];
         $totalHutang = 0;
         if ($request->has('hutang_nama')) {
-            foreach ($request->hutang_nama as $index => $namaPemberi) {
+            foreach ($request->input('hutang_nama') as $index => $namaPemberi) {
                 if (!empty($namaPemberi)) {
-                    $nominalHutang = str_replace('.', '', $request->hutang_nominal[$index] ?? 0);
+                    $nominalHutang = str_replace('.', '', $request->input('hutang_nominal')[$index] ?? 0);
                     $hutang[$namaPemberi] = (float) $nominalHutang;
                     $totalHutang += (float) $nominalHutang;
                 }
@@ -157,7 +158,10 @@ class KeuanganController extends Controller
         }
 
         // =========================================================================
-        $keuanganSebelumnya = $this->whereOwner(Keuangan::where('tanggal_input', $tanggal), $targetUserId)->first();
+        $keuanganSebelumnya = $this->whereOwner(
+            Keuangan::query()->where('tanggal_input', $tanggal),
+            $targetUserId
+        )->first();
 
         if ($targetUserId === null && !$keuanganSebelumnya) {
             return redirect()->back()->with('error', 'Data keuangan lama tanpa pemilik hanya dapat diperbarui jika sudah ada.');
@@ -171,10 +175,10 @@ class KeuanganController extends Controller
             $totalUnitAsetHp = 0;
         } elseif ($keuanganSebelumnya) {
             $totalModalAsetHp = $this->savedAssetTotal($keuanganSebelumnya);
-            $totalUnitAsetHp = $keuanganSebelumnya->total_unit_aset_hp;
+            $totalUnitAsetHp = $keuanganSebelumnya->getAttribute('total_unit_aset_hp');
         } else {
             $asetHpItems = $this->whereOwner(
-                Pembelian::whereIn('status', self::STATUS_ASET_HP),
+                Pembelian::query()->whereIn('status', self::STATUS_ASET_HP),
                 $targetUserId
             )->get();
             $totalModalAsetHp = (float) $asetHpItems->sum('total_modal');
@@ -209,7 +213,7 @@ class KeuanganController extends Controller
     private function profitSummaryForPaymentDate(string $tanggal, $masterBarangs, ?int $targetUserId): array
     {
         $invoices = $this->whereOwner(
-            Invoice::whereIn('status_payment', ['sudah', 'Sudah'])
+            Invoice::query()->whereIn('status_payment', ['sudah', 'Sudah'])
                 ->whereDate('tanggal_payment', $tanggal),
             $targetUserId
         )->get();
@@ -219,18 +223,18 @@ class KeuanganController extends Controller
 
         foreach ($invoices as $invoice) {
             $rawPembelianData = $invoice->pembelian_data;
-            if (is_string($rawPembelianData)) {
+            if (\is_string($rawPembelianData)) {
                 $rawPembelianData = json_decode($rawPembelianData, true);
             }
 
             $rawItems = $invoice->items;
-            if (is_string($rawItems)) {
+            if (\is_string($rawItems)) {
                 $rawItems = json_decode($rawItems, true);
             }
 
-            $sourceItems = !empty($rawPembelianData) && is_array($rawPembelianData)
+            $sourceItems = !empty($rawPembelianData) && \is_array($rawPembelianData)
                 ? $rawPembelianData
-                : (is_array($rawItems) ? $rawItems : []);
+                : (\is_array($rawItems) ? $rawItems : []);
 
             foreach ($sourceItems as $item) {
                 $namaBarang = $item['nama_barang'] ?? ($item['deskripsi'] ?? 'Barang');
@@ -252,7 +256,7 @@ class KeuanganController extends Controller
                 $modalItem = isset($item['total_modal']) ? (float) $item['total_modal'] : 0;
                 $imeis = [];
 
-                if (isset($item['imei_list']) && is_array($item['imei_list']) && count($item['imei_list']) > 0) {
+                if (isset($item['imei_list']) && \is_array($item['imei_list']) && \count($item['imei_list']) > 0) {
                     $imeis = $item['imei_list'];
                 } else {
                     $rawImei = $item['detail_imei'] ?? ($item['deskripsi_imei'] ?? ($item['imei'] ?? ''));
@@ -267,10 +271,10 @@ class KeuanganController extends Controller
                     }
                 }
 
-                if (count($imeis) > 1) {
-                    $hargaSatuanUnit = $hargaJual / count($imeis);
-                    $totalProfitNominal += count($imeis) * ($hargaSatuanUnit - $modalItem);
-                    $jumlahUnit += count($imeis);
+                if (\count($imeis) > 1) {
+                    $hargaSatuanUnit = $hargaJual / \count($imeis);
+                    $totalProfitNominal += \count($imeis) * ($hargaSatuanUnit - $modalItem);
+                    $jumlahUnit += \count($imeis);
                 } else {
                     $totalProfitNominal += isset($item['total_profit'])
                         ? (float) $item['total_profit']
@@ -290,19 +294,20 @@ class KeuanganController extends Controller
 
     private function savedAssetTotal(Keuangan $keuangan): float
     {
-        if ($keuangan->total_modal_aset_hp !== null) {
-            return (float) $keuangan->total_modal_aset_hp;
+        $totalModalAsetHp = $keuangan->getAttribute('total_modal_aset_hp');
+        if ($totalModalAsetHp !== null) {
+            return (float) $totalModalAsetHp;
         }
 
-        $totalTempatAset = array_sum($keuangan->tempat_aset ?? []);
-        $totalHutang = array_sum($keuangan->hutang ?? []);
+        $totalTempatAset = array_sum($keuangan->getAttribute('tempat_aset') ?? []);
+        $totalHutang = array_sum($keuangan->getAttribute('hutang') ?? []);
 
-        return (float) $keuangan->total_bersih_aset - $totalTempatAset + $totalHutang;
+        return (float) $keuangan->getAttribute('total_bersih_aset') - $totalTempatAset + $totalHutang;
     }
 
     private function returnProfitForPaymentDate(string $tanggal, ?int $targetUserId): float
     {
-        return (float) ReturBarang::whereHas('invoice', function ($query) use ($tanggal, $targetUserId) {
+        return (float) ReturBarang::query()->whereHas('invoice', function ($query) use ($tanggal, $targetUserId) {
             $this->whereOwner($query, $targetUserId)->whereDate('tanggal_payment', $tanggal);
         })
             ->get()
@@ -311,7 +316,7 @@ class KeuanganController extends Controller
 
     private function selectedOwnerId(Request $request): ?int
     {
-        if (!$request->exists('user_id') || strtolower(Auth::user()->role ?? '') !== 'admin') {
+        if (!$request->exists('user_id') || !$this->currentUserIsAdmin()) {
             return (int) Auth::id();
         }
 
@@ -327,6 +332,19 @@ class KeuanganController extends Controller
         return (int) $validated['user_id'];
     }
 
+    private function currentUserIsAdmin(): bool
+    {
+        $user = Auth::user();
+
+        return $user instanceof User
+            && strtolower((string) $user->getAttribute('role')) === 'admin';
+    }
+
+    /**
+     * @template TModel of \Illuminate\Database\Eloquent\Model
+     * @param Builder<TModel> $query
+     * @return Builder<TModel>
+     */
     private function whereOwner(Builder $query, ?int $ownerId): Builder
     {
         return $ownerId === null
