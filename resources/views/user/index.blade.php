@@ -277,16 +277,14 @@
                                                     <label class="form-label fw-bold text-dark mb-1">
                                                         <i class="bi bi-shield-lock-fill text-warning me-1"></i> Hak Akses Halaman Sistem
                                                     </label>
-                                                    <p class="text-muted small mb-3">Jika izin belum pernah diatur, semua halaman aktif. Pendaftar baru dimulai tanpa izin; pilih halaman yang boleh diakses:</p>
+                                                    <p class="text-muted small mb-3">Jika izin belum pernah diatur, halaman operasional aktif. Master Data dan Manajemen User hanya dapat diakses admin.</p>
 
                                                     @php
                                                     $daftarHalaman = [
                                                     'pembelian' => 'Rekap Pembelian',
                                                     'histori_rekap' => 'Histori Rekap',
                                                     'siap_jual' => 'Siap Jual',
-                                                    'histori_penjualan' => 'Histori Penjualan',
-                                                    'master_data' => 'Master Data (Nama Barang & Toko)',
-                                                    'user_management' => 'Manajemen User'
+                                                    'histori_penjualan' => 'Histori Penjualan'
                                                     ];
 
                                                     $userPermissions = $user->permissions;

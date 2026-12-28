@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToInvoiceOwner;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class ReturBarang extends Model
 {
     use HasFactory;
+    use BelongsToInvoiceOwner;
 
     protected $fillable = [
         'invoice_id',

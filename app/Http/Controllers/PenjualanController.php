@@ -24,9 +24,12 @@ class PenjualanController extends Controller
     {
         $search = $request->input('search');
 
-        $barangs = Barang::orderBy('nama_barang', 'asc')->get()->keyBy('nama_barang');
-        $tokos   = Toko::orderBy('nama_toko', 'asc')->get();
-        $devices = Device::orderBy('nama_device', 'asc')->get();
+        $barangs = Barang::sharedByAdmins()
+            ->orderBy('nama_barang', 'asc')
+            ->get()
+            ->keyBy('nama_barang');
+        $tokos   = Toko::sharedByAdmins()->orderBy('nama_toko', 'asc')->get();
+        $devices = Device::sharedByAdmins()->orderBy('nama_device', 'asc')->get();
 
         $siapJualBarangs = Pembelian::where('status', 'Jual')
             ->when($search, function ($query, $search) {
@@ -43,8 +46,11 @@ class PenjualanController extends Controller
             ->get();
 
         $pembelians = $siapJualBarangs;
+        $masterBarangByPurchase = $pembelians->mapWithKeys(function (Pembelian $pembelian) use ($barangs) {
+            return [$pembelian->id => $barangs->get($pembelian->nama_barang)];
+        });
 
-        return view('penjualan.siap_jual', compact('pembelians', 'search', 'barangs', 'tokos', 'devices'));
+        return view('penjualan.siap_jual', compact('pembelians', 'search', 'barangs', 'masterBarangByPurchase', 'tokos', 'devices'));
     }
 
     /**
@@ -54,7 +60,8 @@ class PenjualanController extends Controller
     {
         $search = $request->input('search');
 
-        $invoices = Invoice::withSum('returns as retur_total_nilai', 'nilai_retur')
+        $invoices = Invoice::with('user:id,name')
+            ->withSum('returns as retur_total_nilai', 'nilai_retur')
             ->withSum('returns as retur_total_modal', 'nilai_modal')
             ->withSum('returns as retur_total_kuantitas', 'kuantitas')
             ->with('returns:id,invoice_id,item_index,kuantitas,detail_imei')
@@ -412,7 +419,9 @@ class PenjualanController extends Controller
             $purchaseIds = $this->getInvoiceItemPurchaseIds($invoice, $item, $return->nama_barang);
 
             if ($purchaseIds) {
-                $purchaseItems = Pembelian::whereIn('id', $purchaseIds)->get(['id', 'status', 'detail_imei']);
+                $purchaseItems = $this->purchasesForInvoice($invoice)
+                    ->whereIn('id', $purchaseIds)
+                    ->get(['id', 'status', 'detail_imei']);
                 $activeReturns = ReturBarang::where('invoice_id', $invoice->id)
                     ->where('item_index', $return->item_index)
                     ->where('id', '!=', $return->id)
@@ -467,7 +476,8 @@ class PenjualanController extends Controller
                     $currentlyReturnedIds->all()
                 );
 
-                Pembelian::whereIn('id', $purchaseIds)
+                $this->purchasesForInvoice($invoice)
+                    ->whereIn('id', $purchaseIds)
                     ->where('status', 'Retur')
                     ->whereNotIn('id', $retainedPurchaseIds)
                     ->update(['status' => 'Selesai']);
@@ -521,7 +531,7 @@ class PenjualanController extends Controller
             }
 
             if (!$purchaseIdsToUpdate) {
-                foreach (Pembelian::whereIn('id', $purchaseIds)->get(['id', 'detail_imei']) as $pembelian) {
+                foreach ($this->purchasesForInvoice($invoice)->whereIn('id', $purchaseIds)->get(['id', 'detail_imei']) as $pembelian) {
                     $purchaseImeis = array_map('strtolower', $this->parseImeis($pembelian->detail_imei ?? ''));
                     if (array_intersect($wantedImeis, $purchaseImeis)) {
                         $purchaseIdsToUpdate[] = $pembelian->id;
@@ -529,7 +539,8 @@ class PenjualanController extends Controller
                 }
             }
         } else {
-            $purchaseIdsToUpdate = Pembelian::whereIn('id', $purchaseIds)
+            $purchaseIdsToUpdate = $this->purchasesForInvoice($invoice)
+                ->whereIn('id', $purchaseIds)
                 ->where('status', '!=', 'Retur')
                 ->orderBy('id')
                 ->limit($quantity)
@@ -538,8 +549,19 @@ class PenjualanController extends Controller
         }
 
         if ($purchaseIdsToUpdate) {
-            Pembelian::whereIn('id', array_unique($purchaseIdsToUpdate))->update(['status' => 'Retur']);
+            $this->purchasesForInvoice($invoice)
+                ->whereIn('id', array_unique($purchaseIdsToUpdate))
+                ->update(['status' => 'Retur']);
         }
+    }
+
+    private function purchasesForInvoice(Invoice $invoice)
+    {
+        $query = Pembelian::query();
+
+        return $invoice->user_id === null
+            ? $query->whereNull('user_id')
+            : $query->where('user_id', $invoice->user_id);
     }
 
     private function getInvoiceItemPurchaseIds(Invoice $invoice, array $item, ?string $fallbackName = null): array
@@ -638,9 +660,9 @@ class PenjualanController extends Controller
     {
         $search = $request->input('search');
 
-        $barangs = Barang::orderBy('nama_barang', 'asc')->get();
-        $tokos   = Toko::orderBy('nama_toko', 'asc')->get();
-        $devices = Device::orderBy('nama_device', 'asc')->get();
+        $barangs = Barang::sharedByAdmins()->orderBy('nama_barang', 'asc')->get();
+        $tokos   = Toko::sharedByAdmins()->orderBy('nama_toko', 'asc')->get();
+        $devices = Device::sharedByAdmins()->orderBy('nama_device', 'asc')->get();
 
         $detailBarangs = Pembelian::where('status', 'Selesai')
             ->when($search, function ($query, $search) {
@@ -682,7 +704,7 @@ class PenjualanController extends Controller
             return redirect()->back()->with('error', 'Data ini terkunci oleh invoice dan tidak dapat diubah.');
         }
 
-        $data = $request->except(['file_lampiran', 'delete_files']);
+        $data = $request->except(['file_lampiran', 'delete_files', 'user_id']);
         $data['detail_imei'] = $request->input('detail_imei');
 
         $existingFiles = $pembelian->file_lampiran ?? [];
@@ -693,9 +715,8 @@ class PenjualanController extends Controller
 
             foreach ($existingFiles as $index => $filePath) {
                 if (in_array($index, $filesToDelete)) {
-                    if (Storage::disk('public')->exists($filePath)) {
-                        Storage::disk('public')->delete($filePath);
-                    }
+                    Storage::disk('local')->delete($filePath);
+                    Storage::disk('public')->delete($filePath);
                 } else {
                     $remainingFiles[] = $filePath;
                 }
@@ -705,7 +726,7 @@ class PenjualanController extends Controller
 
         if ($request->hasFile('file_lampiran')) {
             foreach ($request->file('file_lampiran') as $file) {
-                $existingFiles[] = $file->store('lampiran_pembelian', 'public');
+                $existingFiles[] = $file->store('lampiran_pembelian', 'local');
             }
         }
 
@@ -728,9 +749,8 @@ class PenjualanController extends Controller
 
         if (!empty($pembelian->file_lampiran) && is_array($pembelian->file_lampiran)) {
             foreach ($pembelian->file_lampiran as $filePath) {
-                if (Storage::disk('public')->exists($filePath)) {
-                    Storage::disk('public')->delete($filePath);
-                }
+                Storage::disk('local')->delete($filePath);
+                Storage::disk('public')->delete($filePath);
             }
         }
 

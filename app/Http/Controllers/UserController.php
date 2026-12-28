@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class UserController extends Controller
@@ -43,6 +44,17 @@ class UserController extends Controller
         ]);
 
         $user = User::findOrFail($id);
+        if (
+            strtolower($user->role ?? '') === 'admin'
+            && strtolower($request->role) !== 'admin'
+        ) {
+            $replacementAdmin = $this->replacementAdmin($user);
+            if (!$replacementAdmin) {
+                return redirect()->back()->with('error', 'Sistem harus memiliki minimal satu admin.');
+            }
+            $this->transferMasterData($user, $replacementAdmin);
+        }
+
         $user->role = $request->role;
         $user->save();
 
@@ -106,10 +118,35 @@ class UserController extends Controller
     public function destroy($id)
     {
         $user = User::findOrFail($id);
+        if (strtolower($user->role ?? '') === 'admin') {
+            $replacementAdmin = $this->replacementAdmin($user);
+            if (!$replacementAdmin) {
+                return redirect()->back()->with('error', 'Admin terakhir tidak dapat dihapus.');
+            }
+            $this->transferMasterData($user, $replacementAdmin);
+        }
+
         $userName = $user->name;
         $user->delete();
 
         return redirect()->back()->with('success', 'User ' . $userName . ' berhasil dihapus dari sistem!');
+    }
+
+    private function replacementAdmin(User $admin): ?User
+    {
+        return User::whereRaw('LOWER(role) = ?', ['admin'])
+            ->where('id', '!=', $admin->id)
+            ->orderBy('id')
+            ->first();
+    }
+
+    private function transferMasterData(User $from, User $to): void
+    {
+        foreach (['barangs', 'tokos', 'devices', 'handphones'] as $tableName) {
+            DB::table($tableName)
+                ->where('user_id', $from->id)
+                ->update(['user_id' => $to->id]);
+        }
     }
 
     public function resetPassword($id)

@@ -2,14 +2,17 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCurrentUser;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Invoice extends Model
 {
     use HasFactory;
+    use BelongsToCurrentUser;
 
     protected $fillable = [
+        'user_id',
         'referensi',
         'tanggal',
         'jatuh_tempo',
@@ -37,6 +40,11 @@ class Invoice extends Model
     public function returns()
     {
         return $this->hasMany(ReturBarang::class);
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
     }
 
     public static function isLockedForPurchase(Pembelian $pembelian): bool

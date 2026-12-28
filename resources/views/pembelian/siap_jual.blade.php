@@ -222,12 +222,7 @@
                     <tbody>
                         @forelse($pembelians as $index => $item)
                         @php
-                        $masterBarang = null;
-                        if (isset($barangs)) {
-                        if ($barangs instanceof \Illuminate\Support\Collection || is_array($barangs)) {
-                        $masterBarang = $barangs[$item->nama_barang] ?? null;
-                        }
-                        }
+                        $masterBarang = $masterBarangByPurchase[$item->id] ?? null;
                         $hargaJual = $masterBarang ? $masterBarang->harga_jual : 0;
                         @endphp
                         <tr>
@@ -330,9 +325,7 @@
         <div class="d-grid gap-3">
             @forelse($pembelians as $index => $item)
             @php
-            $masterBarang = isset($barangs) && ($barangs instanceof \Illuminate\Support\Collection || is_array($barangs))
-            ? ($barangs[$item->nama_barang] ?? null)
-            : null;
+            $masterBarang = $masterBarangByPurchase[$item->id] ?? null;
             $hargaJual = $masterBarang ? $masterBarang->harga_jual : 0;
             $badgeColor = match($item->via) {
             'Tokopedia' => 'bg-success',

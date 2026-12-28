@@ -123,7 +123,7 @@ Route::middleware(['auth', 'verified', EnsureUserIsApproved::class])->group(func
     // ==========================================
     // 6. MANAJEMEN PENGGUNA / ADMIN (Permission: user_management)
     // ==========================================
-    Route::middleware(['permission:user_management'])->group(function () {
+    Route::middleware(['admin'])->group(function () {
         Route::get('/users', [UserController::class, 'index'])->name('user.index');
         Route::post('/users', [UserController::class, 'store'])->name('user.store');
         Route::patch('/users/{id}/update-role', [UserController::class, 'updateRole'])->name('user.update-role');
@@ -143,7 +143,7 @@ Route::middleware(['auth', 'verified', EnsureUserIsApproved::class])->group(func
     // ==========================================
     // MASTER DATA (Permission: master_data)
     // ==========================================
-    Route::middleware(['permission:master_data'])->group(function () {
+    Route::middleware(['admin'])->group(function () {
         // Master Data Barang
         Route::get('/barang', [BarangController::class, 'index'])->name('barang.index');
         Route::post('/barang', [BarangController::class, 'store'])->name('barang.store');

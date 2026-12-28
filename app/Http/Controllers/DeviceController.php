@@ -39,7 +39,7 @@ class DeviceController extends Controller
         $device = Device::findOrFail($id);
 
         $request->validate([
-            'kode_device' => 'required|string|max:50|unique:devices,kode_device,' . $id,
+            'kode_device' => 'required|string|max:50|unique:devices,kode_device,' . $device->id,
             'nama_device' => 'required|string|max:255',
         ]);
 

@@ -49,18 +49,41 @@ class HistoriPenjualanTest extends TestCase
             ->assertSee('/penjualan/lampiran/gambar.png', false);
     }
 
-    public function test_history_attachment_route_serves_files_from_public_storage(): void
+    public function test_history_attachment_route_serves_private_files_only_to_their_owner(): void
     {
         $user = User::factory()->create([
             'role' => 'user',
             'permissions' => ['histori_penjualan'],
         ]);
-        Storage::disk('public')->put('lampiran_pembelian/gambar.png', 'image-content');
+        Storage::fake('local');
+        Storage::disk('local')->put('lampiran_pembelian/gambar.png', 'image-content');
+
+        $this->actingAs($user);
+        Invoice::create([
+            'referensi' => 'INV/ATTACHMENT',
+            'tanggal' => '2026-12-01',
+            'jatuh_tempo' => '2026-12-08',
+            'nama_pelanggan' => 'Pelanggan Uji',
+            'items' => [[
+                'file_lampiran' => ['lampiran_pembelian/gambar.png'],
+            ]],
+            'subtotal' => 0,
+            'total' => 0,
+            'terbilang' => 'Nol rupiah',
+        ]);
 
         $this->actingAs($user)
             ->get(route('penjualan.lampiran', ['filename' => 'gambar.png']))
             ->assertOk()
             ->assertHeader('Content-Type', 'image/png');
+
+        $otherUser = User::factory()->create([
+            'role' => 'user',
+            'permissions' => ['histori_penjualan'],
+        ]);
+        $this->actingAs($otherUser)
+            ->get(route('penjualan.lampiran', ['filename' => 'gambar.png']))
+            ->assertNotFound();
     }
 
     public function test_admin_can_unlock_invoice_and_edit_its_items_and_payment_status(): void

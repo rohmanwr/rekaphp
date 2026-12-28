@@ -291,6 +291,9 @@
         <form action="{{ route('keuangan.index') }}" method="GET" class="keuangan-date-filter d-flex align-items-center gap-2">
             <label class="small fw-semibold text-muted">Pilih Tanggal:</label>
             <input type="date" name="tanggal" class="form-control form-control-sm" value="{{ $tanggal }}" onchange="this.form.submit()">
+            @if(strtolower(auth()->user()->role ?? '') === 'admin')
+            <input type="hidden" name="user_id" value="{{ $targetUserId ?? 'legacy' }}">
+            @endif
         </form>
     </div>
 
@@ -304,6 +307,9 @@
     <form action="{{ route('keuangan.store') }}" method="POST">
         @csrf
         <input type="hidden" name="tanggal_input" value="{{ $tanggal }}">
+        @if(strtolower(auth()->user()->role ?? '') === 'admin')
+        <input type="hidden" name="user_id" value="{{ $targetUserId ?? 'legacy' }}">
+        @endif
         <input type="hidden" id="isAsetHpDeletedInput" name="is_aset_hp_deleted" value="0">
 
         <div class="row g-4 mb-5">
@@ -498,6 +504,9 @@
                     <tr>
                         <th class="text-center" style="width: 50px;">No</th>
                         <th>Tanggal Input</th>
+                        @if(strtolower(auth()->user()->role ?? '') === 'admin')
+                        <th>Pemilik</th>
+                        @endif
                         <th>Rincian Tempat Aset (Bank)</th>
                         <th>Rincian Hutang</th>
                         <th class="text-end">Growth Profit</th>
@@ -514,6 +523,9 @@
                         <td class="fw-bold text-dark history-date" data-label="Tanggal">
                             {{ \Carbon\Carbon::parse($row->tanggal_input)->translatedFormat('d F Y') }}
                         </td>
+                        @if(strtolower(auth()->user()->role ?? '') === 'admin')
+                        <td data-label="Pemilik">{{ $row->user?->name ?? 'Data lama tanpa pemilik' }}</td>
+                        @endif
                         <td data-label="Bank / Dompet">
                             @if (!empty($row->tempat_aset) && is_array($row->tempat_aset))
                             @foreach ($row->tempat_aset as $bankName => $nomVal)
@@ -547,7 +559,7 @@
                             <span class="history-amount">Rp {{ number_format($row->total_bersih_aset, 0, ',', '.') }}</span>
                         </td>
                         <td class="text-center" data-label="Aksi">
-                            <a href="{{ route('keuangan.index', ['tanggal' => $row->tanggal_input]) }}" class="btn btn-sm btn-outline-primary history-edit" title="Edit / Lihat Tanggal Ini">
+                            <a href="{{ route('keuangan.index', ['tanggal' => $row->tanggal_input, 'user_id' => $row->user_id ?? 'legacy']) }}" class="btn btn-sm btn-outline-primary history-edit" title="Edit / Lihat Tanggal Ini">
                                 <i class="bi bi-pencil-square"></i> Edit
                             </a>
                         </td>
@@ -555,7 +567,7 @@
                         @endfor
                         @else
                         <tr>
-                            <td colspan="7" class="text-center py-4 text-muted">Belum ada riwayat progress keuangan yang disimpan.</td>
+                            <td colspan="{{ strtolower(auth()->user()->role ?? '') === 'admin' ? 8 : 7 }}" class="text-center py-4 text-muted">Belum ada riwayat progress keuangan yang disimpan.</td>
                         </tr>
                         @endif
                 </tbody>

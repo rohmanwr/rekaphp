@@ -7,6 +7,7 @@ use App\Models\Invoice;
 use App\Models\Keuangan;
 use App\Models\ReturBarang;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
 
 class RekapController extends Controller
@@ -169,11 +170,15 @@ class RekapController extends Controller
         $tanggalHariIni = Carbon::now()->format('Y-m-d');
 
         // Ambil data keuangan terbaru atau berdasarkan hari ini
-        $dataKeuangan = Keuangan::where('tanggal_input', $tanggalHariIni)->first();
+        $dataKeuangan = Keuangan::where('user_id', Auth::id())
+            ->where('tanggal_input', $tanggalHariIni)
+            ->first();
 
         // Jika data hari ini belum ada, ambil data keuangan terakhir yang pernah diinput
         if (!$dataKeuangan) {
-            $dataKeuangan = Keuangan::latest('tanggal_input')->first();
+            $dataKeuangan = Keuangan::where('user_id', Auth::id())
+                ->latest('tanggal_input')
+                ->first();
         }
 
         $tanggalInput      = $dataKeuangan ? $dataKeuangan->tanggal_input : $tanggalHariIni;

@@ -46,7 +46,10 @@ class TokoController extends Controller
             do {
                 $kodeToko = 'TK-' . str_pad((string) $nomor, 5, '0', STR_PAD_LEFT);
                 $nomor++;
-            } while (Toko::where('kode_toko', $kodeToko)->where('id', '!=', $toko->id)->exists());
+            } while (Toko::withoutGlobalScope('admin_master')
+                ->where('kode_toko', $kodeToko)
+                ->where('id', '!=', $toko->id)
+                ->exists());
 
             $toko->update(['kode_toko' => $kodeToko]);
         });

@@ -27,6 +27,7 @@ class KeuanganAssetTotalTest extends TestCase
 
         foreach ($statusAmounts as $status => $amount) {
             Pembelian::create([
+                'user_id' => $admin->id,
                 'kode_otomatis' => 'TRX-ASSET-' . $amount,
                 'nama_barang' => 'Barang ' . $status,
                 'nama_toko' => 'Toko Uji',
@@ -64,6 +65,7 @@ class KeuanganAssetTotalTest extends TestCase
     {
         $admin = User::factory()->create(['role' => 'admin']);
         Keuangan::create([
+            'user_id' => $admin->id,
             'tanggal_input' => '2026-12-09',
             'tempat_aset' => ['Bank BCA' => 1000],
             'hutang' => ['Pinjaman' => 500],
@@ -72,6 +74,7 @@ class KeuanganAssetTotalTest extends TestCase
             'total_unit_aset_hp' => 4,
         ]);
         Pembelian::create([
+            'user_id' => $admin->id,
             'kode_otomatis' => 'TRX-ASSET-CURRENT',
             'nama_barang' => 'Aset sekarang',
             'nama_toko' => 'Toko Uji',
@@ -137,6 +140,7 @@ class KeuanganAssetTotalTest extends TestCase
         $tanggal = now()->toDateString();
 
         Keuangan::create([
+            'user_id' => $admin->id,
             'tanggal_input' => $tanggal,
             'tempat_aset' => ['Bank BCA' => 12345],
             'hutang' => ['Pinjaman Uji' => 6789],

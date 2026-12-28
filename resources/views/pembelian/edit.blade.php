@@ -102,7 +102,11 @@
                         </td>
                         <td>
                             @if($item->file_lampiran)
-                            <a href="{{ asset('storage/' . $item->file_lampiran) }}" target="_blank" class="btn btn-sm btn-outline-info">
+                            @php
+                            $filePath = is_array($item->file_lampiran) ? ($item->file_lampiran[0] ?? '') : $item->file_lampiran;
+                            $fileName = basename(str_replace('\\', '/', (string) $filePath));
+                            @endphp
+                            <a href="{{ route('pembelian.lampiran', ['filename' => $fileName]) }}" target="_blank" class="btn btn-sm btn-outline-info">
                                 <i class="bi bi-paperclip"></i> Lihat
                             </a>
                             @else

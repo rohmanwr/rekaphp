@@ -593,7 +593,7 @@
                 @endif
 
                 <!-- Master Data -->
-                @if($canAccess('master_data'))
+                @if(strtolower(Auth::user()->role ?? '') === 'admin')
                 <li class="sidebar-heading mt-2">Master Data</li>
                 <li>
                     <a href="{{ route('barang.index') }}" class="{{ request()->routeIs('barang.*') ? 'active' : '' }}">
@@ -610,7 +610,7 @@
                 @endif
 
                 <!-- Manajemen User -->
-                @if($canAccess('user_management'))
+                @if(strtolower(Auth::user()->role ?? '') === 'admin')
                 <li>
                     <a href="{{ route('user.index') }}" class="{{ request()->routeIs('user.index') ? 'active' : '' }}">
                         <i class="bi bi-people-fill"></i> Manajemen User

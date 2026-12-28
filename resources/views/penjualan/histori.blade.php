@@ -541,7 +541,12 @@
                                 <i class="bi bi-chevron-down me-1"></i>Rincian
                             </button>
                         </td>
-                        <td data-label="No. Invoice"><span class="fw-bold text-primary">{{ $invoice->referensi }}</span></td>
+                        <td data-label="No. Invoice">
+                            <span class="fw-bold text-primary">{{ $invoice->referensi }}</span>
+                            @if(strtolower(auth()->user()->role ?? '') === 'admin')
+                            <small class="d-block text-muted">Pemilik: {{ $invoice->user?->name ?? 'Data lama tanpa pemilik' }}</small>
+                            @endif
+                        </td>
                         <td data-label="Pelanggan">
                             <span class="fw-semibold text-dark">{{ $invoice->nama_pelanggan }}</span>
                             @if(!empty($invoice->alamat_pelanggan))

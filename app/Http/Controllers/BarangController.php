@@ -41,7 +41,10 @@ class BarangController extends Controller
             do {
                 $kodeBarang = 'BRG-' . str_pad((string) $nomor, 5, '0', STR_PAD_LEFT);
                 $nomor++;
-            } while (Barang::where('kode_barang', $kodeBarang)->where('id', '!=', $barang->id)->exists());
+            } while (Barang::withoutGlobalScope('admin_master')
+                ->where('kode_barang', $kodeBarang)
+                ->where('id', '!=', $barang->id)
+                ->exists());
 
             $barang->update(['kode_barang' => $kodeBarang]);
         });
@@ -96,7 +99,7 @@ class BarangController extends Controller
                 return;
             }
 
-            foreach (DB::table('invoices')->whereNotNull('pembelian_data')->get(['id', 'pembelian_data']) as $invoice) {
+            foreach (Invoice::whereNotNull('pembelian_data')->get(['id', 'pembelian_data']) as $invoice) {
                 $snapshotItems = is_array($invoice->pembelian_data)
                     ? $invoice->pembelian_data
                     : json_decode($invoice->pembelian_data ?? '[]', true);

@@ -108,9 +108,9 @@ class PembelianController extends Controller
             $pembelians = $query->latest()->get();
         }
 
-        $barangs = Barang::orderBy('nama_barang', 'asc')->get();
-        $tokos   = Toko::orderBy('nama_toko', 'asc')->get();
-        $devices = Device::orderBy('nama_device', 'asc')->get();
+        $barangs = Barang::sharedByAdmins()->orderBy('nama_barang', 'asc')->get();
+        $tokos   = Toko::sharedByAdmins()->orderBy('nama_toko', 'asc')->get();
+        $devices = Device::sharedByAdmins()->orderBy('nama_device', 'asc')->get();
         $grupModalPerBarangStatus = Pembelian::query()
             ->select('nama_barang', 'status')
             ->selectRaw('COUNT(*) as jumlah_unit, SUM(total_modal) as total_modal')
@@ -157,8 +157,41 @@ class PembelianController extends Controller
         abort_unless(in_array($extension, ['jpg', 'jpeg', 'png', 'pdf'], true), 404);
 
         $path = 'lampiran_pembelian/' . $filename;
-        $disk = Storage::disk('public');
+        $disk = Storage::disk('local');
+        if (!$disk->exists($path)) {
+            $disk = Storage::disk('public');
+        }
         abort_unless($disk->exists($path), 404);
+
+        if (strtolower(Auth::user()->role ?? '') !== 'admin') {
+            $accessible = Pembelian::get(['file_lampiran'])->contains(function ($pembelian) use ($filename) {
+                foreach ($pembelian->file_lampiran ?? [] as $filePath) {
+                    if (basename(str_replace('\\', '/', (string) $filePath)) === $filename) {
+                        return true;
+                    }
+                }
+
+                return false;
+            });
+
+            if (!$accessible) {
+                $accessible = Invoice::get(['items', 'pembelian_data'])->contains(function ($invoice) use ($filename) {
+                    foreach (array_merge($invoice->pembelian_data ?? [], $invoice->items ?? []) as $item) {
+                        $files = $item['file_lampiran'] ?? [];
+                        $files = is_array($files) ? $files : [$files];
+                        foreach ($files as $filePath) {
+                            if (basename(str_replace('\\', '/', (string) $filePath)) === $filename) {
+                                return true;
+                            }
+                        }
+                    }
+
+                    return false;
+                });
+            }
+
+            abort_unless($accessible, 404);
+        }
 
         return $disk->response($path, $filename, [
             'X-Content-Type-Options' => 'nosniff',
@@ -167,9 +200,9 @@ class PembelianController extends Controller
 
     public function create()
     {
-        $barangs = Barang::orderBy('nama_barang', 'asc')->get();
-        $tokos   = Toko::orderBy('nama_toko', 'asc')->get();
-        $devices = Device::orderBy('nama_device', 'asc')->get();
+        $barangs = Barang::sharedByAdmins()->orderBy('nama_barang', 'asc')->get();
+        $tokos   = Toko::sharedByAdmins()->orderBy('nama_toko', 'asc')->get();
+        $devices = Device::sharedByAdmins()->orderBy('nama_device', 'asc')->get();
 
         return view('pembelian.create', compact('barangs', 'tokos', 'devices'));
     }
@@ -212,7 +245,8 @@ class PembelianController extends Controller
             return redirect()->back()->with('error', 'Tidak ada data transaksi yang dikirim.');
         }
 
-        $masterPrices = Barang::whereIn('nama_barang', collect($itemsData)->pluck('nama_barang')->filter())
+        $masterPrices = Barang::sharedByAdmins()
+            ->whereIn('nama_barang', collect($itemsData)->pluck('nama_barang')->filter())
             ->pluck('harga_jual', 'nama_barang');
 
         $totalTercatat = 0;
@@ -236,12 +270,12 @@ class PembelianController extends Controller
             $files = [];
             if ($request->hasFile("items.{$idx}.file_lampiran")) {
                 foreach ($request->file("items.{$idx}.file_lampiran") as $file) {
-                    $files[] = $file->store('lampiran_pembelian', 'public');
+                    $files[] = $file->store('lampiran_pembelian', 'local');
                 }
             } elseif ($request->hasFile('file_lampiran') && $idx === 0) {
                 // Fallback untuk single-input upload
                 foreach ($request->file('file_lampiran') as $file) {
-                    $files[] = $file->store('lampiran_pembelian', 'public');
+                    $files[] = $file->store('lampiran_pembelian', 'local');
                 }
             }
 
@@ -276,12 +310,21 @@ class PembelianController extends Controller
             return;
         }
 
+        if (Toko::sharedByAdmins()->where('nama_toko', $namaToko)->exists()) {
+            return;
+        }
+
+        if (strtolower(Auth::user()->role ?? '') !== 'admin') {
+            return;
+        }
+
         DB::transaction(function () use ($namaToko) {
-            if (Toko::where('nama_toko', $namaToko)->exists()) {
+            if (Toko::sharedByAdmins()->where('nama_toko', $namaToko)->exists()) {
                 return;
             }
 
             $toko = Toko::create([
+                'user_id' => Auth::id(),
                 'kode_toko' => 'TEMP-' . Str::uuid(),
                 'nama_toko' => $namaToko,
             ]);
@@ -290,7 +333,10 @@ class PembelianController extends Controller
             do {
                 $kodeToko = 'TK-' . str_pad((string) $nomor, 5, '0', STR_PAD_LEFT);
                 $nomor++;
-            } while (Toko::where('kode_toko', $kodeToko)->where('id', '!=', $toko->id)->exists());
+            } while (Toko::withoutGlobalScope('admin_master')
+                ->where('kode_toko', $kodeToko)
+                ->where('id', '!=', $toko->id)
+                ->exists());
 
             $toko->update(['kode_toko' => $kodeToko]);
         });
@@ -304,14 +350,14 @@ class PembelianController extends Controller
             $suffix = str_pad((string) random_int(1000, 999999), 6, '0', STR_PAD_LEFT);
             $kode = $prefix . $suffix;
 
-            if (!Pembelian::where('kode_otomatis', $kode)->exists()) {
+            if (!Pembelian::withoutGlobalScope('current_user')->where('kode_otomatis', $kode)->exists()) {
                 return $kode;
             }
         }
 
         $fallbackKode = $prefix . now()->format('His') . '-' . random_int(1000, 9999);
 
-        if (!Pembelian::where('kode_otomatis', $fallbackKode)->exists()) {
+        if (!Pembelian::withoutGlobalScope('current_user')->where('kode_otomatis', $fallbackKode)->exists()) {
             return $fallbackKode;
         }
 
@@ -374,6 +420,10 @@ class PembelianController extends Controller
             }
         }
 
+        if (count($updatableIds) + $lockedCount !== count($pembelianIds)) {
+            return redirect()->back()->with('error', 'Sebagian data tidak ditemukan atau bukan milik akun Anda.');
+        }
+
         if (empty($updatableIds)) {
             return redirect()->back()->with('error', 'Semua data yang dipilih terkunci oleh invoice dan tidak dapat diubah.');
         }
@@ -401,7 +451,7 @@ class PembelianController extends Controller
         $allowedFields = ['nama_trader', 'titipan', 'nama_toko', 'via', 'nama_alamat', 'tanggal_beli', 'total_modal'];
         $data = $request->validate([
             'pembelian_ids' => 'required|array|min:1',
-            'pembelian_ids.*' => 'required|integer|distinct|exists:pembelians,id',
+            'pembelian_ids.*' => 'required|integer|distinct',
             'fields' => 'required|array|min:1',
             'fields.*' => ['required', Rule::in($allowedFields)],
             'nama_trader' => 'nullable|string|max:255',
@@ -428,6 +478,10 @@ class PembelianController extends Controller
 
         $requestedUpdates = array_intersect_key($data, array_flip($fields));
         $pembelians = Pembelian::whereIn('id', $data['pembelian_ids'])->get();
+        if ($pembelians->count() !== count($data['pembelian_ids'])) {
+            return redirect()->back()->with('error', 'Sebagian data tidak ditemukan atau bukan milik akun Anda.');
+        }
+
         $updatable = collect();
         $lockedCount = 0;
         foreach ($pembelians as $pembelian) {
@@ -445,7 +499,9 @@ class PembelianController extends Controller
         $needsMasterPrice = in_array('total_modal', $fields, true)
             || (in_array('titipan', $fields, true) && $requestedUpdates['titipan'] === 'Ya, (tidak ambil untung)');
         $masterPrices = $needsMasterPrice
-            ? Barang::whereIn('nama_barang', $updatable->pluck('nama_barang'))->pluck('harga_jual', 'nama_barang')
+            ? Barang::sharedByAdmins()
+                ->whereIn('nama_barang', $updatable->pluck('nama_barang'))
+                ->pluck('harga_jual', 'nama_barang')
             : collect();
 
         if ($needsMasterPrice) {
@@ -535,9 +591,11 @@ class PembelianController extends Controller
             'detail_imei'  => 'nullable|string',
         ]);
 
-        $data = $request->except(['file_lampiran', 'delete_files', 'created_at', 'updated_at']);
+        $data = $request->except(['file_lampiran', 'delete_files', 'created_at', 'updated_at', 'user_id']);
         if ($data['titipan'] === 'Ya, (tidak ambil untung)') {
-            $barang = Barang::where('nama_barang', $data['nama_barang'])->first();
+            $barang = Barang::sharedByAdmins()
+                ->where('nama_barang', $data['nama_barang'])
+                ->first();
             if (!$barang) {
                 return redirect()->back()->withInput()->withErrors([
                     'nama_barang' => 'Barang tidak ditemukan di master barang, sehingga harga modal titipan tidak dapat diambil.',
@@ -555,6 +613,7 @@ class PembelianController extends Controller
         if ($request->has('delete_files')) {
             foreach ($request->delete_files as $delIdx) {
                 if (isset($currentFiles[$delIdx])) {
+                    Storage::disk('local')->delete($currentFiles[$delIdx]);
                     Storage::disk('public')->delete($currentFiles[$delIdx]);
                     unset($currentFiles[$delIdx]);
                 }
@@ -564,7 +623,7 @@ class PembelianController extends Controller
 
         if ($request->hasFile('file_lampiran')) {
             foreach ($request->file('file_lampiran') as $file) {
-                $currentFiles[] = $file->store('lampiran_pembelian', 'public');
+                $currentFiles[] = $file->store('lampiran_pembelian', 'local');
             }
         }
 
@@ -585,6 +644,7 @@ class PembelianController extends Controller
 
         if (!empty($pembelian->file_lampiran)) {
             foreach ($pembelian->file_lampiran as $filePath) {
+                Storage::disk('local')->delete($filePath);
                 Storage::disk('public')->delete($filePath);
             }
         }
@@ -830,7 +890,7 @@ class PembelianController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        $barangs = Barang::all()->keyBy('nama_barang');
+        $barangs = Barang::sharedByAdmins()->get()->keyBy('nama_barang');
 
         return view('pembelian.siap_jual', compact('pembelians', 'search', 'barangs'));
     }
@@ -857,12 +917,23 @@ class PembelianController extends Controller
 
     public function createInvoice(Request $request)
     {
+        $request->validate([
+            'pembelian_ids' => ['required', 'array', 'min:1'],
+            'pembelian_ids.*' => ['required', 'integer', 'distinct'],
+        ]);
+
         $ids = $request->input('pembelian_ids', []);
         if (empty($ids)) {
             return redirect()->back()->with('error', 'Pilih minimal satu barang yang ingin dijual.');
         }
 
         $pembelians = Pembelian::whereIn('id', $ids)->get();
+        if ($pembelians->count() !== count(array_unique($ids))) {
+            return redirect()->back()->with('error', 'Sebagian barang tidak ditemukan atau bukan milik akun Anda.');
+        }
+        if ($pembelians->pluck('user_id')->unique()->count() > 1) {
+            return redirect()->back()->with('error', 'Satu invoice hanya dapat berisi barang milik user yang sama.');
+        }
 
         foreach ($pembelians as $pembelian) {
             if (Invoice::isLockedForPurchase($pembelian)) {
@@ -870,7 +941,9 @@ class PembelianController extends Controller
             }
         }
 
-        $barangs    = Barang::all()->keyBy('nama_barang');
+        $barangs = Barang::sharedByAdmins()
+            ->get()
+            ->keyBy('nama_barang');
 
         $groupedItems = [];
         foreach ($pembelians as $item) {
@@ -913,7 +986,7 @@ class PembelianController extends Controller
             }
         }
 
-        $lastInvoice = Invoice::latest()->first();
+        $lastInvoice = Invoice::withoutGlobalScope('current_user')->latest()->first();
         $nextNumber  = $lastInvoice ? ((int)substr($lastInvoice->referensi, -5)) + 1 : 1;
         $referensi   = 'INV/' . sprintf('%05d', $nextNumber);
 
@@ -922,10 +995,18 @@ class PembelianController extends Controller
 
     public function saveChecklist(Request $request)
     {
-        Pembelian::where('user_id', Auth::id())->update(['is_checked' => false]);
+        $pembelianQuery = Pembelian::query();
+        if (strtolower(Auth::user()->role ?? '') !== 'admin') {
+            $pembelianQuery->where('user_id', Auth::id());
+        }
+        $pembelianQuery->update(['is_checked' => false]);
 
         if ($request->has('checked_ids')) {
-            Pembelian::whereIn('id', $request->checked_ids)->update(['is_checked' => true]);
+            $checkedQuery = Pembelian::whereIn('id', $request->checked_ids);
+            if (strtolower(Auth::user()->role ?? '') !== 'admin') {
+                $checkedQuery->where('user_id', Auth::id());
+            }
+            $checkedQuery->update(['is_checked' => true]);
         }
 
         return redirect()->back()->with('success', 'Status checklist ringkasan pesanan berhasil disimpan!');
@@ -939,6 +1020,8 @@ class PembelianController extends Controller
             'jatuh_tempo'    => 'required|date',
             'nama_pelanggan' => 'required|string|max:255',
             'items'          => 'required|array',
+            'items.*.pembelian_ids' => 'required|array|min:1',
+            'items.*.pembelian_ids.*' => 'required|integer',
         ]);
 
         $subtotal = 0;
@@ -983,8 +1066,20 @@ class PembelianController extends Controller
             }
         }
         $allPembelianIds = array_unique($allPembelianIds);
+        $requestedPurchaseCount = collect($request->items)
+            ->sum(fn($item) => count($item['pembelian_ids'] ?? []));
+        if (count($allPembelianIds) !== $requestedPurchaseCount) {
+            return redirect()->back()->with('error', 'Data barang invoice tidak valid atau terdapat barang ganda.');
+        }
 
         $pembelianItems = Pembelian::whereIn('id', $allPembelianIds)->get();
+        if ($pembelianItems->count() !== count($allPembelianIds)) {
+            return redirect()->back()->with('error', 'Sebagian barang tidak ditemukan atau bukan milik akun Anda.');
+        }
+        if ($pembelianItems->pluck('user_id')->unique()->count() !== 1) {
+            return redirect()->back()->with('error', 'Satu invoice hanya dapat berisi barang milik user yang sama.');
+        }
+        $invoiceOwnerId = $pembelianItems->first()->user_id;
         foreach ($pembelianItems as $pembelian) {
             if (Invoice::isLockedForPurchase($pembelian)) {
                 return redirect()->back()->with('error', 'Data yang dipilih mencakup transaksi yang terkunci oleh invoice.');
@@ -1021,6 +1116,7 @@ class PembelianController extends Controller
         }
 
         $invoice = Invoice::create([
+            'user_id'          => $invoiceOwnerId,
             'referensi'        => $request->referensi,
             'tanggal'          => $request->tanggal,
             'jatuh_tempo'      => $request->jatuh_tempo,
@@ -1078,7 +1174,9 @@ class PembelianController extends Controller
 
             if (!empty($pembelianIds)) {
                 // Tandai item sebagai bermasalah dan hapus referensi invoice.
-                Pembelian::whereIn('id', array_unique($pembelianIds))->update([
+                $this->purchasesForInvoice($invoice)
+                    ->whereIn('id', array_unique($pembelianIds))
+                    ->update([
                     'status'         => 'Bermasalah',
                     'no_invoice'     => null,
                     'tanggal_terbit' => null,
@@ -1086,7 +1184,9 @@ class PembelianController extends Controller
             }
         } else {
             // Fallback jika tidak ada ID snapshot, hapus berdasarkan no_invoice
-            Pembelian::where('no_invoice', $invoice->referensi)->update([
+            $this->purchasesForInvoice($invoice)
+                ->where('no_invoice', $invoice->referensi)
+                ->update([
                 'status'         => 'Bermasalah',
                 'no_invoice'     => null,
                 'tanggal_terbit' => null,
@@ -1098,4 +1198,14 @@ class PembelianController extends Controller
 
         return redirect()->back()->with('success', 'Data Invoice berhasil dihapus dan status barang diubah menjadi Bermasalah!');
     }
+
+    private function purchasesForInvoice(Invoice $invoice)
+    {
+        $query = Pembelian::query();
+
+        return $invoice->user_id === null
+            ? $query->whereNull('user_id')
+            : $query->where('user_id', $invoice->user_id);
+    }
+
 }
