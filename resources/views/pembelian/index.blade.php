@@ -124,6 +124,7 @@
 @php
 $sortQuery = array_filter(['sort' => $selectedSort]);
 $selectedStatusQuery = empty($selectedStatuses) ? [] : ['status' => $selectedStatuses];
+$userFilterQuery = $selectedUserId === null ? [] : ['user_id' => $selectedUserId];
 $statusFilterQuery = function (string $status) use ($selectedStatuses) {
     $statuses = $selectedStatuses;
 
@@ -178,11 +179,24 @@ $sortableHeaders = [
                     value="{{ $search }}"
                     autocomplete="off">
                 @if(!empty($search))
-                <a href="{{ route('pembelian.index', array_merge($selectedStatusQuery, $sortQuery)) }}" class="btn btn-outline-secondary" title="Reset Pencarian Teks">
+                <a href="{{ route('pembelian.index', array_merge($selectedStatusQuery, $sortQuery, $userFilterQuery)) }}" class="btn btn-outline-secondary" title="Reset Pencarian Teks">
                     <i class="bi bi-x-lg"></i>
                 </a>
                 @endif
             </div>
+            @if($isAdmin)
+            <div class="input-group mb-3">
+                <label class="input-group-text" for="filterUsername">Filter username</label>
+                <select id="filterUsername" name="user_id" class="form-select" onchange="this.form.submit()">
+                    <option value="">Semua username</option>
+                    @foreach($filterUsers as $filterUser)
+                    <option value="{{ $filterUser->id }}" {{ $selectedUserId === $filterUser->id ? 'selected' : '' }}>
+                        {{ $filterUser->username }}
+                    </option>
+                    @endforeach
+                </select>
+            </div>
+            @endif
         </form>
 
         @php
@@ -197,67 +211,70 @@ $sortableHeaders = [
         ->orWhere('detail_imei', 'like', "%{$search}%");
         });
         }
+        if($selectedUserId !== null) {
+        $baseCountQuery->where('user_id', $selectedUserId);
+        }
 
         $countSemua = (clone $baseCountQuery)->count();
         $countBelumReady = (clone $baseCountQuery)->where('status', 'Belum Ready')->count();
         $countSudahReady = (clone $baseCountQuery)->where('status', 'Sudah Ready')->count();
         $countOnHand = (clone $baseCountQuery)->where('status', 'On Hand')->count();
         $countBermasalah = (clone $baseCountQuery)->where('status', 'Bermasalah')->count();
-        $countJual = \App\Models\Pembelian::where('status', 'Jual')->count();
-        $countSelesai = \App\Models\Pembelian::where('status', 'Selesai')->count();
-        $countRetur = \App\Models\Pembelian::where('status', 'Retur')->count();
+        $countJual = \App\Models\Pembelian::where('status', 'Jual')->when($selectedUserId !== null, fn ($query) => $query->where('user_id', $selectedUserId))->count();
+        $countSelesai = \App\Models\Pembelian::where('status', 'Selesai')->when($selectedUserId !== null, fn ($query) => $query->where('user_id', $selectedUserId))->count();
+        $countRetur = \App\Models\Pembelian::where('status', 'Retur')->when($selectedUserId !== null, fn ($query) => $query->where('user_id', $selectedUserId))->count();
         @endphp
 
         <!-- Filter Tombol Status Beserta Jumlah (Mobile Horizontal Scrollable) -->
         <div class="d-flex flex-nowrap overflow-x-auto align-items-center gap-2 pb-2">
             <span class="fw-semibold text-muted small flex-shrink-0"><i class="bi bi-funnel-fill"></i> Filter:</span>
 
-            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $sortQuery))) }}"
+            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $sortQuery, $userFilterQuery))) }}"
                 class="btn btn-sm rounded-pill flex-shrink-0 {{ empty($selectedStatuses) ? 'btn-dark' : 'btn-outline-secondary' }}">
                 Semua <span class="badge bg-light text-dark ms-1">{{ $countSemua }}</span>
             </a>
 
-            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('Belum Ready'), $sortQuery))) }}"
+            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('Belum Ready'), $sortQuery, $userFilterQuery))) }}"
                 class="btn btn-sm rounded-pill flex-shrink-0 {{ in_array('Belum Ready', $selectedStatuses, true) ? 'btn-warning text-dark fw-bold' : 'btn-outline-warning text-dark' }}">
                 ⏳ Belum Ready <span class="badge bg-dark text-white ms-1">{{ $countBelumReady }}</span>
             </a>
 
-            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('Sudah Ready'), $sortQuery))) }}"
+            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('Sudah Ready'), $sortQuery, $userFilterQuery))) }}"
                 class="btn btn-sm rounded-pill flex-shrink-0 {{ in_array('Sudah Ready', $selectedStatuses, true) ? 'btn-success fw-bold' : 'btn-outline-success' }}">
                 ✅ Sudah Ready <span class="badge bg-light text-dark ms-1">{{ $countSudahReady }}</span>
             </a>
 
-            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('On Hand'), $sortQuery))) }}"
+            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('On Hand'), $sortQuery, $userFilterQuery))) }}"
                 class="btn btn-sm rounded-pill flex-shrink-0 {{ in_array('On Hand', $selectedStatuses, true) ? 'btn-primary fw-bold' : 'btn-outline-primary' }}">
                 📦 On Hand <span class="badge bg-light text-dark ms-1">{{ $countOnHand }}</span>
             </a>
 
-            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('Bermasalah'), $sortQuery))) }}"
+            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('Bermasalah'), $sortQuery, $userFilterQuery))) }}"
                 class="btn btn-sm rounded-pill flex-shrink-0 {{ in_array('Bermasalah', $selectedStatuses, true) ? 'btn-danger fw-bold' : 'btn-outline-danger' }}">
                 ⚠️ Bermasalah <span class="badge bg-light text-dark ms-1">{{ $countBermasalah }}</span>
             </a>
 
-            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('Jual'), $sortQuery))) }}"
+            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('Jual'), $sortQuery, $userFilterQuery))) }}"
                 class="btn btn-sm rounded-pill flex-shrink-0 {{ in_array('Jual', $selectedStatuses, true) ? 'btn-info text-white fw-bold' : 'btn-outline-info text-dark' }}">
                 🏷️ Jual <span class="badge bg-light text-dark ms-1">{{ $countJual }}</span>
             </a>
 
-            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('Selesai'), $sortQuery))) }}"
+            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('Selesai'), $sortQuery, $userFilterQuery))) }}"
                 class="btn btn-sm rounded-pill flex-shrink-0 {{ in_array('Selesai', $selectedStatuses, true) ? 'btn-secondary text-white fw-bold' : 'btn-outline-secondary' }}">
                 🏁 Selesai <span class="badge bg-light text-dark ms-1">{{ $countSelesai }}</span>
             </a>
 
-            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('Retur'), $sortQuery))) }}"
+            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $statusFilterQuery('Retur'), $sortQuery, $userFilterQuery))) }}"
                 class="btn btn-sm rounded-pill flex-shrink-0 {{ in_array('Retur', $selectedStatuses, true) ? 'btn-danger text-white fw-bold' : 'btn-outline-danger' }}">
                 <i class="bi bi-arrow-return-left me-1"></i>Retur <span class="badge bg-light text-dark ms-1">{{ $countRetur }}</span>
             </a>
 
             <span class="fw-semibold text-muted small flex-shrink-0 ms-2">Urutkan:</span>
-            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $selectedStatusQuery))) }}"
+            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $selectedStatusQuery, $userFilterQuery))) }}"
                 class="btn btn-sm rounded-pill flex-shrink-0 {{ empty($selectedSort) && empty($selectedSortBy) ? 'btn-secondary' : 'btn-outline-secondary' }}">
                 Terbaru
             </a>
-            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $selectedStatusQuery, ['sort' => 'az']))) }}"
+            <a href="{{ route('pembelian.index', array_filter(array_merge(['search' => $search], $selectedStatusQuery, ['sort' => 'az'], $userFilterQuery))) }}"
                 class="btn btn-sm rounded-pill flex-shrink-0 {{ $selectedSort === 'az' && empty($selectedSortBy) ? 'btn-dark' : 'btn-outline-dark' }}">
                 A - Z
             </a>
@@ -287,6 +304,9 @@ $sortableHeaders = [
                 @endforeach
                 @if(!empty($selectedSort))
                 <input type="hidden" name="sort" value="{{ $selectedSort }}">
+                @endif
+                @if($selectedUserId !== null)
+                <input type="hidden" name="user_id" value="{{ $selectedUserId }}">
                 @endif
                 <div class="flex-grow-1">
                     <label for="mobileSortBy" class="form-label small fw-semibold text-muted mb-1">
@@ -346,7 +366,7 @@ $sortableHeaders = [
                                         'search' => $search,
                                         'sort_by' => $header['key'],
                                         'sort_dir' => $nextDirection,
-                                    ], $selectedStatusQuery))) }}"
+                                    ], $selectedStatusQuery, $userFilterQuery))) }}"
                                         class="btn btn-sm p-0 border-0 text-muted flex-shrink-0"
                                         title="Urutkan {{ $header['label'] }} {{ $nextDirection === 'asc' ? 'menaik' : 'menurun' }}"
                                         aria-label="Urutkan {{ $header['label'] }} {{ $nextDirection === 'asc' ? 'menaik' : 'menurun' }}">
@@ -354,6 +374,9 @@ $sortableHeaders = [
                                     </a>
                                 </div>
                             </th>
+                            @if($header['key'] === 'waktu')
+                            <th>Username</th>
+                            @endif
                             @endforeach
                             <th class="text-center" style="width: 120px;">Aksi</th>
                         </tr>
@@ -420,6 +443,7 @@ $sortableHeaders = [
                                 <div><span class="text-muted">Input pertama:</span> {{ optional($item->created_at)->format('d/m/Y H:i') ?? '-' }}</div>
                                 <div><span class="text-muted">Edit terakhir:</span> {{ optional($item->updated_at)->format('d/m/Y H:i') ?? '-' }}</div>
                             </td>
+                            <td class="text-nowrap">{{ $item->user?->username ?? '-' }}</td>
                             <td>
                                 <select form="formStatusSingle{{ $item->id }}" class="form-select form-select-sm rounded-pill fw-semibold" onchange="document.getElementById('statusSingleValue{{ $item->id }}').value=this.value; document.getElementById('formStatusSingle{{ $item->id }}').submit()" style="width: fit-content; min-width: 140px;">
                                     @if($item->status == 'Retur')<option value="Retur" selected disabled>↩️ Retur</option>@endif
@@ -469,7 +493,7 @@ $sortableHeaders = [
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="12" class="text-center py-4 text-muted">Tidak ada data rekap pembelian.</td>
+                            <td colspan="13" class="text-center py-4 text-muted">Tidak ada data rekap pembelian.</td>
                         </tr>
                         @endforelse
                     </tbody>
@@ -545,6 +569,7 @@ $sortableHeaders = [
                 <div class="small text-muted mb-2">
                     <div><i class="bi bi-calendar-plus me-1"></i>Input pertama: {{ optional($item->created_at)->format('d/m/Y H:i') ?? '-' }}</div>
                     <div><i class="bi bi-pencil-square me-1"></i>Edit terakhir: {{ optional($item->updated_at)->format('d/m/Y H:i') ?? '-' }}</div>
+                    <div><i class="bi bi-person-badge me-1"></i>Username: {{ $item->user?->username ?? '-' }}</div>
                 </div>
                 <div class="text-muted small mb-2">Trader: {{ $item->nama_trader ?: '-' }}</div>
 
@@ -807,14 +832,21 @@ $sortableHeaders = [
 
                         <div class="col-md-6">
                             <label class="form-label fw-semibold">Status Barang</label>
+                            @if($isAdmin || in_array($item->status, ['Belum Ready', 'Sudah Ready'], true))
                             <select name="status" class="form-select" required>
                                 <option value="Belum Ready" {{ $item->status == 'Belum Ready' ? 'selected' : '' }}>⏳ Belum Ready</option>
                                 <option value="Sudah Ready" {{ $item->status == 'Sudah Ready' ? 'selected' : '' }}>✅ Sudah Ready</option>
+                                @if($isAdmin)
                                 <option value="On Hand" {{ $item->status == 'On Hand' ? 'selected' : '' }}>📦 On Hand</option>
                                 <option value="Bermasalah" {{ $item->status == 'Bermasalah' ? 'selected' : '' }}>⚠️ Bermasalah</option>
                                 <option value="Jual" {{ $item->status == 'Jual' ? 'selected' : '' }}>🏷️ Jual</option>
                                 <option value="Selesai" {{ $item->status == 'Selesai' ? 'selected' : '' }}>🏁 Selesai</option>
+                                @endif
                             </select>
+                            @else
+                            <input type="hidden" name="status" value="{{ $item->status }}">
+                            <div class="form-control bg-light text-muted">Status ini hanya dapat diubah melalui dropdown Status pada tabel.</div>
+                            @endif
                         </div>
 
                         <div class="col-12 bg-light p-3 rounded border">

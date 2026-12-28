@@ -7,6 +7,7 @@ use App\Models\Barang;
 use App\Models\Toko;
 use App\Models\Device;
 use App\Models\Invoice;
+use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -52,8 +53,20 @@ class PembelianController extends Controller
             ? $requestedSortBy
             : null;
         $selectedSortDirection = $request->input('sort_dir') === 'desc' ? 'desc' : 'asc';
+        $isAdmin = strtolower((string) Auth::user()?->getAttribute('role')) === 'admin';
+        $selectedUserId = null;
+
+        if ($isAdmin && $request->filled('user_id')) {
+            $validatedUserFilter = $request->validate([
+                'user_id' => ['required', 'integer', 'exists:users,id'],
+            ]);
+            $selectedUserId = (int) $validatedUserFilter['user_id'];
+        }
 
         $query = Pembelian::with('user');
+        if ($selectedUserId !== null) {
+            $query->where('user_id', $selectedUserId);
+        }
 
         if (!empty($selectedStatuses)) {
             $query->whereIn('status', $selectedStatuses);
@@ -111,6 +124,12 @@ class PembelianController extends Controller
         $barangs = Barang::sharedByAdmins()->orderBy('nama_barang', 'asc')->get();
         $tokos   = Toko::sharedByAdmins()->orderBy('nama_toko', 'asc')->get();
         $devices = Device::sharedByAdmins()->orderBy('nama_device', 'asc')->get();
+        $filterUsers = $isAdmin
+            ? User::query()
+                ->whereIn('id', Pembelian::query()->select('user_id')->whereNotNull('user_id'))
+                ->orderBy('username')
+                ->get(['id', 'username'])
+            : collect();
         $grupModalPerBarangStatus = Pembelian::query()
             ->select('nama_barang', 'status')
             ->selectRaw('COUNT(*) as jumlah_unit, SUM(total_modal) as total_modal')
@@ -130,7 +149,7 @@ class PembelianController extends Controller
         }
         $filterStatusAverage = array_merge(['Semua'], self::AVERAGE_STATUSES);
 
-        return view('pembelian.index', compact('pembelians', 'barangs', 'tokos', 'devices', 'search', 'selectedStatuses', 'selectedSort', 'selectedSortBy', 'selectedSortDirection', 'rataRataModalPerStatus', 'filterStatusAverage'));
+        return view('pembelian.index', compact('pembelians', 'barangs', 'tokos', 'devices', 'search', 'selectedStatuses', 'selectedSort', 'selectedSortBy', 'selectedSortDirection', 'rataRataModalPerStatus', 'filterStatusAverage', 'isAdmin', 'filterUsers', 'selectedUserId'));
     }
 
     private function averageModalPerProduct(Collection $purchaseGroups): Collection
@@ -203,19 +222,26 @@ class PembelianController extends Controller
         $barangs = Barang::sharedByAdmins()->orderBy('nama_barang', 'asc')->get();
         $tokos   = Toko::sharedByAdmins()->orderBy('nama_toko', 'asc')->get();
         $devices = Device::sharedByAdmins()->orderBy('nama_device', 'asc')->get();
+        $isAdmin = strtolower((string) Auth::user()?->getAttribute('role')) === 'admin';
 
-        return view('pembelian.create', compact('barangs', 'tokos', 'devices'));
+        return view('pembelian.create', compact('barangs', 'tokos', 'devices', 'isAdmin'));
     }
 
     public function store(Request $request)
     {
         $titipanOptions = ['Tidak', 'Ya', 'Ya, (tidak ambil untung)'];
+        $isAdmin = strtolower((string) Auth::user()?->getAttribute('role')) === 'admin';
+        $statusOptions = $isAdmin
+            ? ['Belum Ready', 'Sudah Ready', 'On Hand', 'Bermasalah']
+            : ['Belum Ready', 'Sudah Ready'];
         $request->validate([
             'titipan' => ['sometimes', Rule::in($titipanOptions)],
             'items' => 'sometimes|array',
             'items.*.titipan' => ['nullable', Rule::in($titipanOptions)],
+            'items.*.status' => ['sometimes', Rule::in($statusOptions)],
             'items.*.nama_toko' => 'required|string|max:255',
             'nama_toko' => 'required_without:items|string|max:255',
+            'status' => ['sometimes', Rule::in($statusOptions)],
         ]);
 
         // 1. Dapatkan daftar item multi-input
@@ -576,6 +602,24 @@ class PembelianController extends Controller
             return redirect()->back()->with('error', 'Data ini terkunci oleh invoice dan tidak dapat diubah.');
         }
 
+        $isAdmin = strtolower((string) Auth::user()?->getAttribute('role')) === 'admin';
+        $editableStatuses = ['Belum Ready', 'Sudah Ready'];
+        $allEditableStatuses = [
+            'Belum Ready',
+            'Sudah Ready',
+            'On Hand',
+            'Bermasalah',
+            'Jual',
+            'Selesai',
+        ];
+        $statusOptions = $isAdmin ? $allEditableStatuses : $editableStatuses;
+
+        if (!$isAdmin && !in_array($pembelian->status, $editableStatuses, true)) {
+            $statusOptions = in_array($pembelian->status, $allEditableStatuses, true)
+                ? [$pembelian->status]
+                : [];
+        }
+
         $titipanOptions = ['Tidak', 'Ya', 'Ya, (tidak ambil untung)'];
         $request->validate([
             'kode_manual'  => 'nullable|string|max:255',
@@ -587,7 +631,7 @@ class PembelianController extends Controller
             'tanggal_beli' => 'required|date',
             'total_modal'  => 'required',
             'titipan'      => ['required', Rule::in($titipanOptions)],
-            'status'       => 'required|in:Belum Ready,Sudah Ready,On Hand,Bermasalah,Jual,Selesai',
+            'status'       => ['required', Rule::in($statusOptions)],
             'detail_imei'  => 'nullable|string',
         ]);
 

@@ -95,8 +95,10 @@
                     <select id="master_status" class="form-select" required>
                         <option value="Belum Ready" selected>⏳ Belum Ready</option>
                         <option value="Sudah Ready">✅ Sudah Ready</option>
+                        @if($isAdmin)
                         <option value="On Hand">📦 On Hand</option>
                         <option value="Bermasalah">⚠️ Bermasalah</option>
+                        @endif
                     </select>
                 </div>
             </div>
