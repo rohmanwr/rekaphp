@@ -162,4 +162,118 @@ class KeuanganAssetTotalTest extends TestCase
             ->assertSee('value="Pinjaman Uji"', false)
             ->assertSee('value="6.789"', false);
     }
+
+    public function test_history_separates_daily_profit_and_loss_between_asset_snapshots(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        foreach ([
+            ['2026-12-07', 1000],
+            ['2026-12-08', 1500],
+            ['2026-12-09', 1200],
+        ] as [$date, $total]) {
+            Keuangan::create([
+                'user_id' => $admin->id,
+                'tanggal_input' => $date,
+                'total_bersih_aset' => $total,
+            ]);
+        }
+
+        $this->actingAs($admin)
+            ->get(route('keuangan.index'))
+            ->assertOk()
+            ->assertSee('Data awal')
+            ->assertSee('Profit')
+            ->assertSee('Loss')
+            ->assertDontSee('Growth Bersih')
+            ->assertSee('Rp 500')
+            ->assertSee('Rp 300');
+    }
+
+    public function test_monthly_history_sums_profit_and_loss_movements_per_owner(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $secondOwner = User::factory()->create();
+
+        foreach ([
+            [$admin, '2026-11-30', 1000],
+            [$admin, '2026-12-01', 1300],
+            [$admin, '2026-12-15', 1200],
+            [$admin, '2026-12-31', 1600],
+            [$admin, '2027-01-02', 1500],
+            [$secondOwner, '2026-11-30', 500],
+            [$secondOwner, '2026-12-31', 700],
+            [$secondOwner, '2027-01-02', 650],
+        ] as [$owner, $date, $total]) {
+            Keuangan::create([
+                'user_id' => $owner->id,
+                'tanggal_input' => $date,
+                'total_bersih_aset' => $total,
+            ]);
+        }
+
+        $this->actingAs($admin)
+            ->get(route('keuangan.index'))
+            ->assertOk()
+            ->assertSee('Profit bulan')
+            ->assertSee('Loss bulan')
+            ->assertSee('Profit bersih bulan')
+            ->assertDontSee('Growth Bersih')
+            ->assertSee('Saldo akhir bulan (terakhir tersimpan)')
+            ->assertSee('Rp 700')
+            ->assertSee('Rp 100')
+            ->assertSee('+Rp 600')
+            ->assertSee('-Rp 100')
+            ->assertSee('-Rp 50')
+            ->assertViewHas('ringkasanKeuanganBulanan', function (array $summaries): bool {
+                $decemberProfit = array_column($summaries['2026-12'], 'profit_bulanan');
+                $decemberLoss = array_column($summaries['2026-12'], 'loss_bulanan');
+                $decemberNet = array_column($summaries['2026-12'], 'profit_bersih_bulanan');
+                $januaryProfit = array_column($summaries['2027-01'], 'profit_bulanan');
+                $januaryLoss = array_column($summaries['2027-01'], 'loss_bulanan');
+                $januaryNet = array_column($summaries['2027-01'], 'profit_bersih_bulanan');
+                sort($decemberProfit);
+                sort($decemberLoss);
+                sort($decemberNet);
+                sort($januaryProfit);
+                sort($januaryLoss);
+                sort($januaryNet);
+
+                return $decemberProfit === [200.0, 700.0]
+                    && $decemberLoss === [0, 100.0]
+                    && $decemberNet === [200.0, 600.0]
+                    && $januaryProfit === [0, 0]
+                    && $januaryLoss === [50.0, 100.0]
+                    && $januaryNet === [-100.0, -50.0];
+            });
+    }
+
+    public function test_user_can_delete_only_their_own_finance_history(): void
+    {
+        $owner = User::factory()->create();
+        $otherUser = User::factory()->create();
+
+        $ownedRecord = Keuangan::create([
+            'user_id' => $owner->id,
+            'tanggal_input' => '2026-12-09',
+            'total_bersih_aset' => 1000,
+        ]);
+        $otherRecord = Keuangan::create([
+            'user_id' => $otherUser->id,
+            'tanggal_input' => '2026-12-09',
+            'total_bersih_aset' => 2000,
+        ]);
+
+        $this->actingAs($owner)
+            ->delete(route('keuangan.destroy', $otherRecord->id))
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('keuangans', ['id' => $otherRecord->id]);
+
+        $this->actingAs($owner)
+            ->delete(route('keuangan.destroy', $ownedRecord->id))
+            ->assertRedirect(route('keuangan.index', ['tanggal' => '2026-12-09']));
+
+        $this->assertDatabaseMissing('keuangans', ['id' => $ownedRecord->id]);
+    }
 }

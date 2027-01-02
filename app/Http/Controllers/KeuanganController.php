@@ -59,7 +59,11 @@ class KeuanganController extends Controller
         $jumlahUnit = $profitSummary['jumlahUnit'];
         $totalProfitNominal = $profitSummary['totalProfitNominal'];
 
-        foreach ($riwayatKeuangan->groupBy('user_id') as $userRows) {
+        $riwayatPerPemilik = $riwayatKeuangan->groupBy(
+            fn (Keuangan $row) => $row->getAttribute('user_id') ?? 'legacy'
+        );
+
+        foreach ($riwayatPerPemilik as $userRows) {
             $previousTotalBersihAset = null;
             foreach ($userRows->sortBy('tanggal_input') as $row) {
                 $currentTotalBersihAset = (float) $row->getAttribute('total_bersih_aset');
@@ -70,6 +74,10 @@ class KeuanganController extends Controller
                 $previousTotalBersihAset = $currentTotalBersihAset;
             }
         }
+
+        $monthlyHistory = $this->monthlyFinanceHistory($riwayatKeuangan);
+        $riwayatKeuanganPerBulan = $monthlyHistory['rows'];
+        $ringkasanKeuanganBulanan = $monthlyHistory['summaries'];
 
         // =========================================================================
         // Ambil aset handphone yang belum selesai dijual.
@@ -108,6 +116,8 @@ class KeuanganController extends Controller
             'totalModalAsetHp',
             'daftarBank',
             'riwayatKeuangan',
+            'riwayatKeuanganPerBulan',
+            'ringkasanKeuanganBulanan',
             'targetUserId'
         ));
     }
@@ -208,6 +218,88 @@ class KeuanganController extends Controller
 
         return redirect()->route('keuangan.index', $redirectParameters)
             ->with('success', 'Progress keuangan tanggal ' . Carbon::parse($tanggal)->translatedFormat('d F Y') . ' berhasil disimpan!');
+    }
+
+    public function destroy(Request $request, int $id)
+    {
+        $targetUserId = $this->selectedOwnerId($request);
+        $keuangan = $this->whereOwner(Keuangan::query(), $targetUserId)->findOrFail($id);
+        $tanggal = (string) $keuangan->getAttribute('tanggal_input');
+        $keuangan->delete();
+
+        $redirectParameters = ['tanggal' => $tanggal];
+        if ($this->currentUserIsAdmin()) {
+            $redirectParameters['user_id'] = $targetUserId ?? 'legacy';
+        }
+
+        return redirect()->route('keuangan.index', $redirectParameters)
+            ->with('success', 'Riwayat keuangan tanggal ' . Carbon::parse($tanggal)->translatedFormat('d F Y') . ' berhasil dihapus.');
+    }
+
+    private function monthlyFinanceHistory(
+        \Illuminate\Database\Eloquent\Collection $riwayatKeuangan
+    ): array
+    {
+        $riwayatPerPemilik = $riwayatKeuangan->groupBy(
+            fn (Keuangan $row) => $row->getAttribute('user_id') ?? 'legacy'
+        );
+        $riwayatKeuanganPerBulan = $riwayatKeuangan->groupBy(
+            fn (Keuangan $row) => Carbon::parse((string) $row->getAttribute('tanggal_input'))->format('Y-m')
+        );
+        $ringkasanKeuanganBulanan = [];
+
+        foreach ($riwayatKeuanganPerBulan as $bulan => $barisBulanan) {
+            $barisBulananPerPemilik = $barisBulanan->groupBy(
+                fn (Keuangan $row) => $row->getAttribute('user_id') ?? 'legacy'
+            );
+            $tanggalAwalBulan = $bulan . '-01';
+
+            foreach ($barisBulananPerPemilik as $pemilikId => $barisPemilikBulanan) {
+                $barisPemilik = $riwayatPerPemilik->get($pemilikId);
+                $saldoAwal = $barisPemilik
+                    ->filter(fn (Keuangan $row) => (string) $row->getAttribute('tanggal_input') < $tanggalAwalBulan)
+                    ->sortBy('tanggal_input')
+                    ->last();
+                $saldoAkhir = $barisPemilikBulanan->sortBy('tanggal_input')->last();
+                $totalSaldoAwal = $saldoAwal
+                    ? (float) $saldoAwal->getAttribute('total_bersih_aset')
+                    : null;
+                $totalSaldoAkhir = (float) $saldoAkhir->getAttribute('total_bersih_aset');
+                $profitBulanan = 0;
+                $lossBulanan = 0;
+                $adaPembanding = false;
+
+                foreach ($barisPemilikBulanan as $barisHarian) {
+                    $perubahanHarian = $barisHarian->getAttribute('total_profit_nominal');
+                    if ($perubahanHarian === null) {
+                        continue;
+                    }
+
+                    $adaPembanding = true;
+                    if ($perubahanHarian > 0) {
+                        $profitBulanan += (float) $perubahanHarian;
+                    } elseif ($perubahanHarian < 0) {
+                        $lossBulanan += abs((float) $perubahanHarian);
+                    }
+                }
+
+                $ringkasanKeuanganBulanan[$bulan][] = [
+                    'pemilik' => $saldoAkhir->user?->name ?? 'Data lama tanpa pemilik',
+                    'tanggal_saldo_awal' => $saldoAwal?->getAttribute('tanggal_input'),
+                    'total_saldo_awal' => $totalSaldoAwal,
+                    'tanggal_saldo_akhir' => $saldoAkhir->getAttribute('tanggal_input'),
+                    'total_saldo_akhir' => $totalSaldoAkhir,
+                    'profit_bulanan' => $adaPembanding ? $profitBulanan : null,
+                    'loss_bulanan' => $adaPembanding ? $lossBulanan : null,
+                    'profit_bersih_bulanan' => $adaPembanding ? $profitBulanan - $lossBulanan : null,
+                ];
+            }
+        }
+
+        return [
+            'rows' => $riwayatKeuanganPerBulan,
+            'summaries' => $ringkasanKeuanganBulanan,
+        ];
     }
 
     private function profitSummaryForPaymentDate(string $tanggal, $masterBarangs, ?int $targetUserId): array

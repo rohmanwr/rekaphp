@@ -71,6 +71,53 @@
         min-width: 900px;
     }
 
+    .history-month-heading td {
+        color: var(--keuangan-ink);
+        background: #eaf3f1;
+    }
+
+    .history-month-summary td {
+        background: #f8fbfa;
+    }
+
+    .monthly-summary-item {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: .6rem;
+        padding: .25rem 0;
+    }
+
+    .monthly-summary-owner {
+        grid-column: 1 / -1;
+        color: var(--keuangan-ink);
+    }
+
+    .monthly-summary-metric {
+        display: flex;
+        min-width: 0;
+        flex-direction: column;
+        gap: .2rem;
+        padding: .55rem .65rem;
+        background: #fff;
+        border: 1px solid var(--keuangan-line);
+        border-radius: 8px;
+    }
+
+    .monthly-summary-metric > span {
+        color: #6c757d;
+        font-size: .68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+    }
+
+    .monthly-summary-metric > strong {
+        overflow-wrap: anywhere;
+    }
+
+    .monthly-summary-metric > small {
+        color: #6c757d;
+    }
+
     @media (max-width: 575.98px) {
         .keuangan-heading {
             align-items: stretch !important;
@@ -219,6 +266,42 @@
             box-shadow: 0 2px 8px rgba(23, 59, 61, .05);
         }
 
+        .history-table tbody tr.history-month-heading {
+            padding: 0;
+            background: transparent;
+            border: 0;
+            box-shadow: none;
+        }
+
+        .history-table tbody tr.history-month-heading td {
+            padding: .65rem .8rem !important;
+            background: #eaf3f1;
+            border: 0;
+            border-radius: 8px;
+            text-align: left !important;
+        }
+
+        .history-table tbody tr.history-month-summary {
+            padding: 0;
+            border-left: 3px solid var(--keuangan-teal);
+            box-shadow: none;
+        }
+
+        .history-table tbody tr.history-month-summary td {
+            padding: .7rem !important;
+            border: 0 !important;
+            text-align: left !important;
+        }
+
+        .monthly-summary-item {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: .45rem;
+        }
+
+        .monthly-summary-metric {
+            padding: .5rem;
+        }
+
         .history-table tbody td {
             display: block;
             padding: .55rem 0 !important;
@@ -246,6 +329,24 @@
             font-size: 1rem;
         }
 
+        .history-table tbody td.history-profit,
+        .history-table tbody td.history-loss {
+            display: inline-flex !important;
+            width: calc(50% - .25rem);
+            min-width: 0;
+            flex-direction: column;
+            padding: .5rem !important;
+            vertical-align: top;
+            background: #f7faf9;
+            border: 1px solid var(--keuangan-line);
+            border-radius: 7px;
+        }
+
+        .history-table tbody td.history-profit::before,
+        .history-table tbody td.history-loss::before {
+            margin-bottom: .2rem;
+        }
+
         .history-table tbody td.history-total {
             display: flex;
             align-items: center;
@@ -268,9 +369,15 @@
             border-bottom: 0;
         }
 
-        .history-table .history-edit {
+        .history-table .history-edit,
+        .history-table .history-delete-form,
+        .history-table .history-delete {
             width: 100%;
             min-height: 42px;
+        }
+
+        .history-table .history-actions {
+            flex-direction: column;
         }
 
         .history-table tbody td[colspan] {
@@ -509,65 +616,150 @@
                         @endif
                         <th>Rincian Tempat Aset (Bank)</th>
                         <th>Rincian Hutang</th>
-                        <th class="text-end">Growth Profit</th>
+                        <th class="text-end">Profit</th>
+                        <th class="text-end">Loss</th>
                         <th class="text-end">Total Bersih Aset</th>
-                        <th class="text-center" style="width: 100px;">Aksi</th>
+                        <th class="text-center" style="width: 150px;">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
                     @if (isset($riwayatKeuangan) && count($riwayatKeuangan) > 0)
-                    @for ($r = 0; $r < count($riwayatKeuangan);$r++)
-                        @php $row=$riwayatKeuangan[$r]; @endphp
-                        <tr>
-                        <td class="text-center fw-semibold text-muted history-index" data-label="No">{{ $r + 1 }}</td>
-                        <td class="fw-bold text-dark history-date" data-label="Tanggal">
-                            {{ \Carbon\Carbon::parse($row->tanggal_input)->translatedFormat('d F Y') }}
-                        </td>
-                        @if(strtolower(auth()->user()->role ?? '') === 'admin')
-                        <td data-label="Pemilik">{{ $row->user?->name ?? 'Data lama tanpa pemilik' }}</td>
-                        @endif
-                        <td data-label="Bank / Dompet">
-                            @if (!empty($row->tempat_aset) && is_array($row->tempat_aset))
-                            @foreach ($row->tempat_aset as $bankName => $nomVal)
-                            <span class="badge bg-light text-dark border me-1 mb-1">{{ $bankName }}: Rp {{ number_format($nomVal, 0, ',', '.') }}</span>
-                            @endforeach
-                            @else
-                            <span class="text-muted">-</span>
-                            @endif
-                        </td>
-                        <td data-label="Hutang">
-                            @if (!empty($row->hutang) && is_array($row->hutang))
-                            @foreach ($row->hutang as $pemberiName => $nomHVal)
-                            <span class="badge bg-light text-danger border me-1 mb-1">{{ $pemberiName }}: Rp {{ number_format($nomHVal, 0, ',', '.') }}</span>
-                            @endforeach
-                            @else
-                            <span class="text-muted small">Tidak ada hutang</span>
-                            @endif
-                        </td>
-                        <td class="text-end fw-bold {{ $row->total_profit_nominal === null ? 'text-muted' : ($row->total_profit_nominal >= 0 ? 'text-success' : 'text-danger') }} history-profit" data-label="Growth Profit">
-                            <span class="history-amount">
-                                @if ($row->total_profit_nominal === null)
-                                -
-                                @elseif ($row->total_profit_nominal < 0)
-                                    -Rp {{ number_format(abs($row->total_profit_nominal), 0, ',', '.') }}
-                                    @else
-                                    Rp {{ number_format($row->total_profit_nominal, 0, ',', '.') }}
-                                    @endif
-                                    </span>
-                        </td>
-                        <td class="text-end fw-bold text-success fs-6 history-total" data-label="Total Bersih Aset">
-                            <span class="history-amount">Rp {{ number_format($row->total_bersih_aset, 0, ',', '.') }}</span>
-                        </td>
-                        <td class="text-center" data-label="Aksi">
-                            <a href="{{ route('keuangan.index', ['tanggal' => $row->tanggal_input, 'user_id' => $row->user_id ?? 'legacy']) }}" class="btn btn-sm btn-outline-primary history-edit" title="Edit / Lihat Tanggal Ini">
-                                <i class="bi bi-pencil-square"></i> Edit
-                            </a>
-                        </td>
+                        @php
+                        $jumlahKolomRiwayat = strtolower(auth()->user()->role ?? '') === 'admin' ? 9 : 8;
+                        $nomorRiwayat = 0;
+                        @endphp
+                        @foreach ($riwayatKeuanganPerBulan as $bulan => $barisBulanan)
+                        <tr class="history-month-heading">
+                            <td colspan="{{ $jumlahKolomRiwayat }}" class="fw-bold">
+                                {{ \Carbon\Carbon::parse($bulan . '-01')->translatedFormat('F Y') }}
+                            </td>
                         </tr>
-                        @endfor
+                        @foreach ($ringkasanKeuanganBulanan[$bulan] as $ringkasan)
+                        <tr class="history-month-summary">
+                            <td colspan="{{ $jumlahKolomRiwayat }}">
+                                <div class="monthly-summary-item">
+                                    @if(strtolower(auth()->user()->role ?? '') === 'admin')
+                                    <strong class="monthly-summary-owner">{{ $ringkasan['pemilik'] }}</strong>
+                                    @endif
+                                    <div class="monthly-summary-metric">
+                                        <span>Saldo awal</span>
+                                        <strong>
+                                            {{ $ringkasan['total_saldo_awal'] === null ? 'Belum ada pembanding' : 'Rp ' . number_format($ringkasan['total_saldo_awal'], 0, ',', '.') }}
+                                        </strong>
+                                        @if ($ringkasan['tanggal_saldo_awal'])
+                                        <small class="text-muted">({{ \Carbon\Carbon::parse($ringkasan['tanggal_saldo_awal'])->translatedFormat('d M Y') }})</small>
+                                        @endif
+                                    </div>
+                                    <div class="monthly-summary-metric">
+                                        <span>Saldo akhir bulan (terakhir tersimpan)</span>
+                                        <strong>Rp {{ number_format($ringkasan['total_saldo_akhir'], 0, ',', '.') }}</strong>
+                                        <small class="text-muted">({{ \Carbon\Carbon::parse($ringkasan['tanggal_saldo_akhir'])->translatedFormat('d M Y') }})</small>
+                                    </div>
+                                    <div class="monthly-summary-metric text-success">
+                                        <span>Profit bulan</span>
+                                        @if ($ringkasan['profit_bulanan'] === null)
+                                        <strong>Belum ada pembanding</strong>
+                                        @else
+                                        <strong>Rp {{ number_format($ringkasan['profit_bulanan'], 0, ',', '.') }}</strong>
+                                        @endif
+                                    </div>
+                                    <div class="monthly-summary-metric text-danger">
+                                        <span>Loss bulan</span>
+                                        @if ($ringkasan['loss_bulanan'] === null)
+                                        <strong>Belum ada pembanding</strong>
+                                        @else
+                                        <strong>Rp {{ number_format($ringkasan['loss_bulanan'], 0, ',', '.') }}</strong>
+                                        @endif
+                                    </div>
+                                    <div class="monthly-summary-metric {{ $ringkasan['profit_bersih_bulanan'] === null ? 'text-muted' : ($ringkasan['profit_bersih_bulanan'] >= 0 ? 'text-success' : 'text-danger') }}">
+                                        <span>Profit bersih bulan</span>
+                                        @if ($ringkasan['profit_bersih_bulanan'] === null)
+                                        <strong>Belum ada pembanding</strong>
+                                        @elseif ($ringkasan['profit_bersih_bulanan'] > 0)
+                                        <strong>+Rp {{ number_format($ringkasan['profit_bersih_bulanan'], 0, ',', '.') }}</strong>
+                                        @elseif ($ringkasan['profit_bersih_bulanan'] < 0)
+                                        <strong>-Rp {{ number_format(abs($ringkasan['profit_bersih_bulanan']), 0, ',', '.') }}</strong>
+                                        @else
+                                        <strong>Rp 0</strong>
+                                        @endif
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        @endforeach
+                        @foreach ($barisBulanan as $row)
+                        @php $nomorRiwayat++; @endphp
+                        <tr>
+                            <td class="text-center fw-semibold text-muted history-index" data-label="No">{{ $nomorRiwayat }}</td>
+                            <td class="fw-bold text-dark history-date" data-label="Tanggal">
+                                {{ \Carbon\Carbon::parse($row->tanggal_input)->translatedFormat('d F Y') }}
+                            </td>
+                            @if(strtolower(auth()->user()->role ?? '') === 'admin')
+                            <td data-label="Pemilik">{{ $row->user?->name ?? 'Data lama tanpa pemilik' }}</td>
+                            @endif
+                            <td data-label="Bank / Dompet">
+                                @if (!empty($row->tempat_aset) && is_array($row->tempat_aset))
+                                @foreach ($row->tempat_aset as $bankName => $nomVal)
+                                <span class="badge bg-light text-dark border me-1 mb-1">{{ $bankName }}: Rp {{ number_format($nomVal, 0, ',', '.') }}</span>
+                                @endforeach
+                                @else
+                                <span class="text-muted">-</span>
+                                @endif
+                            </td>
+                            <td data-label="Hutang">
+                                @if (!empty($row->hutang) && is_array($row->hutang))
+                                @foreach ($row->hutang as $pemberiName => $nomHVal)
+                                <span class="badge bg-light text-danger border me-1 mb-1">{{ $pemberiName }}: Rp {{ number_format($nomHVal, 0, ',', '.') }}</span>
+                                @endforeach
+                                @else
+                                <span class="text-muted small">Tidak ada hutang</span>
+                                @endif
+                            </td>
+                            <td class="text-end fw-bold {{ $row->total_profit_nominal === null ? 'text-muted' : 'text-success' }} history-profit" data-label="Profit">
+                                <span class="history-amount">
+                                    @if ($row->total_profit_nominal === null)
+                                    <span class="text-muted small" title="Belum ada riwayat sebelumnya sebagai pembanding">Data awal</span>
+                                    @elseif ($row->total_profit_nominal > 0)
+                                    Rp {{ number_format($row->total_profit_nominal, 0, ',', '.') }}
+                                    @else
+                                    Rp 0
+                                    @endif
+                                </span>
+                            </td>
+                            <td class="text-end fw-bold {{ $row->total_profit_nominal === null ? 'text-muted' : 'text-danger' }} history-loss" data-label="Loss">
+                                <span class="history-amount">
+                                    @if ($row->total_profit_nominal === null)
+                                    <span class="text-muted small" title="Belum ada riwayat sebelumnya sebagai pembanding">Data awal</span>
+                                    @elseif ($row->total_profit_nominal < 0)
+                                    Rp {{ number_format(abs($row->total_profit_nominal), 0, ',', '.') }}
+                                    @else
+                                    Rp 0
+                                    @endif
+                                </span>
+                            </td>
+                            <td class="text-end fw-bold text-success fs-6 history-total" data-label="Total Bersih Aset">
+                                <span class="history-amount">Rp {{ number_format($row->total_bersih_aset, 0, ',', '.') }}</span>
+                            </td>
+                            <td class="text-center" data-label="Aksi">
+                                <div class="history-actions d-flex justify-content-center gap-1">
+                                    <a href="{{ route('keuangan.index', ['tanggal' => $row->tanggal_input, 'user_id' => $row->user_id ?? 'legacy']) }}" class="btn btn-sm btn-outline-primary history-edit" title="Edit / Lihat Tanggal Ini">
+                                        <i class="bi bi-pencil-square"></i> Edit
+                                    </a>
+                                    <form action="{{ route('keuangan.destroy', ['id' => $row->id, 'user_id' => $row->user_id ?? 'legacy']) }}" method="POST" class="history-delete-form" onsubmit="return confirm('Yakin ingin menghapus riwayat keuangan tanggal ini?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-sm btn-outline-danger history-delete" title="Hapus Riwayat Ini">
+                                            <i class="bi bi-trash"></i> Hapus
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        @endforeach
+                        @endforeach
                         @else
                         <tr>
-                            <td colspan="{{ strtolower(auth()->user()->role ?? '') === 'admin' ? 8 : 7 }}" class="text-center py-4 text-muted">Belum ada riwayat progress keuangan yang disimpan.</td>
+                            <td colspan="{{ strtolower(auth()->user()->role ?? '') === 'admin' ? 9 : 8 }}" class="text-center py-4 text-muted">Belum ada riwayat progress keuangan yang disimpan.</td>
                         </tr>
                         @endif
                 </tbody>

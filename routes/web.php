@@ -139,6 +139,7 @@ Route::middleware(['auth', 'verified', EnsureUserIsApproved::class])->group(func
     // ==========================================
     Route::get('/keuangan', [KeuanganController::class, 'index'])->name('keuangan.index');
     Route::post('/keuangan', [KeuanganController::class, 'storeOrUpdate'])->name('keuangan.store');
+    Route::delete('/keuangan/{id}', [KeuanganController::class, 'destroy'])->name('keuangan.destroy');
 
     // ==========================================
     // MASTER DATA (Permission: master_data)
